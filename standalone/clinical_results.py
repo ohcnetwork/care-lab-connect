@@ -38,6 +38,15 @@ class NeedsReview(Exception):
     """Only safe, operator-facing reasons belong in this exception."""
 
 
+class NotOrdered(NeedsReview):
+    """A mapped value that no current order on this tube asks for.
+
+    Full-panel analyzers report every assay on each run. A value outside the
+    ordered tests is kept as evidence but posted nowhere and needs no review.
+    Paths that may not set values aside treat it as an ordinary review.
+    """
+
+
 @contextmanager
 def serial(key):
     # A session lock serializes this installation's workers across autocommit
@@ -127,6 +136,24 @@ def _match(row, parsed, allow_new):
                 if order:
                     previous = _previous(care, order, definition_id)
                     _save_original(row, previous)
+            elif (
+                not targets
+                and any(
+                    a["specimen_type"] == row.run.specimen_type
+                    for work in candidates
+                    for a in work.assays
+                )
+                and Mapping.objects.filter(
+                    device=dev, direction="result", source_code=row.code
+                ).exists()
+            ):
+                # The tube has current work for this specimen here and the
+                # facility maps this value, but no ordered test includes it.
+                # Unmapped values, specimen mismatches and tubes without
+                # current work still need review.
+                raise NotOrdered(
+                    "Not ordered for this tube. Kept as instrument evidence only."
+                )
         raise NeedsReview(
             "Review the ordered assay, source mapping and exact run. Current work is missing or ambiguous."
         )
@@ -686,6 +713,8 @@ def _process(receipt, parsed):
                 row.disposition = "control"
             else:
                 _apply(row, parsed)
+        except NotOrdered as exc:
+            row.disposition, row.reason = "not_ordered", str(exc)
         except NeedsReview as exc:
             row.disposition, row.reason = "review", str(exc)
             _issue(receipt, row.reason)
@@ -825,7 +854,7 @@ def decide(row_id, digest, actor, note, action):
                 receipt.status = (
                     "withheld"
                     if SourceAnalyte.objects.filter(receipt=receipt)
-                    .exclude(disposition__in=["posted", "duplicate"])
+                    .exclude(disposition__in=["posted", "duplicate", "not_ordered"])
                     .exists()
                     else "processed"
                 )
