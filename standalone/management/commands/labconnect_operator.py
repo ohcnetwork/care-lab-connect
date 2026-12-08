@@ -26,6 +26,11 @@ class Command(BaseCommand):
             help="Replace this installation's grants.",
         )
         parser.add_argument(
+            "--installer",
+            action="store_true",
+            help="Field-team account: opens the setup page and has every role. Works before setup.",
+        )
+        parser.add_argument(
             "--password-stdin",
             action="store_true",
             help="Read one password line from standard input.",
@@ -44,16 +49,17 @@ class Command(BaseCommand):
             raise CommandError("Invalid operator username.") from exc
         user = model.objects.select_for_update().filter(username=username).first()
         if user is None:
-            if not options["roles"] or options["disabled"]:
+            if not (options["roles"] or options["installer"]) or options["disabled"]:
                 raise CommandError(
-                    "Supply at least one role when creating an operator."
+                    "Supply --installer or at least one role when creating an operator."
                 )
             user = model(username=username)
         elif not any(
-            options[key] for key in ("roles", "disabled", "enabled", "password_stdin")
+            options[key]
+            for key in ("roles", "installer", "disabled", "enabled", "password_stdin")
         ):
             raise CommandError(
-                "Supply --roles, --password-stdin, --enabled or --disabled."
+                "Supply --roles, --installer, --password-stdin, --enabled or --disabled."
             )
         if options["password_stdin"] or user.pk is None:
             if options["password_stdin"]:
@@ -85,6 +91,8 @@ class Command(BaseCommand):
                     "Re-enable the account with a fresh password via --password-stdin."
                 )
             user.is_active = True
+        if options["installer"]:
+            user.is_staff = True
         user.save()
         if options["roles"]:
             names = role_names()

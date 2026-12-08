@@ -13,7 +13,7 @@ from standalone import clinical, services
 from standalone.activity_config import panel_fingerprint
 from standalone.care_api import CareUnavailable
 from standalone.clinical_models import BenchRoute, ScanCursor
-from standalone.clinical_results import NeedsReview, _current_work
+from standalone.clinical_results import NeedsReview, NotOrdered, _current_work, _match
 from standalone.models import (
     ActivityBinding,
     Assignment,
@@ -374,6 +374,44 @@ class WorkerRoutingTests(TestCase):
         order["encounter"]["id"] = str(uuid4())
         with self.assertRaises(NeedsReview):
             _current_work(proposal, self.panel, tube, order)
+
+    def test_full_panel_value_outside_the_order_is_set_aside(self):
+        self.binding(self.device, self.panel)
+        # The facility maps PLT on this machine, but the ordered panel has only WBC.
+        Mapping.objects.create(
+            device=self.device,
+            definition_id=uuid4(),
+            direction="result",
+            version=1,
+            source_code="PLT",
+            specimen_type="EDTA",
+            method="",
+            unit="10*3/uL",
+            coding_system="urn:ohc:lab-connect:cbc-hl7-v1",
+            approved_by=self.user,
+        )
+        _, tube = self.place(self.panel)
+        clinical.sync_device(self.device, accession=tube["accession_identifier"])
+        self.assertTrue(Assignment.objects.filter(device=self.device).exists())
+
+        def row(code, accession=tube["accession_identifier"], specimen="EDTA"):
+            run = SimpleNamespace(
+                device=self.device, accession=accession, specimen_type=specimen
+            )
+            return SimpleNamespace(run=run, code=code)
+
+        with self.assertRaises(NotOrdered):
+            _match(row("PLT"), {}, False)
+        # An unmapped value or a specimen mismatch still needs review.
+        for case in (row("RETIC"), row("PLT", specimen="SERUM")):
+            with self.assertRaises(NeedsReview) as caught:
+                _match(case, {}, False)
+            self.assertNotIsInstance(caught.exception, NotOrdered)
+        # So does a tube with no current work on this machine.
+        _, bare = self.place(self.other)
+        with self.assertRaises(NeedsReview) as caught:
+            _match(row("PLT", accession=bare["accession_identifier"]), {}, False)
+        self.assertNotIsInstance(caught.exception, NotOrdered)
 
     def test_unverifiable_accession_keeps_queue_and_blocks_transmission(self):
         self.binding(self.device, self.panel)
