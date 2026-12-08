@@ -98,8 +98,13 @@ func correlated(wire []byte, kind, control string) (string, error) {
 	return "", errEnvelope
 }
 func (a *agent) query(ctx context.Context, d device, c net.Conn, wire []byte, id string) error {
-	q := qid(wire)
-	if q == "" {
+	g, ok := d.driver()
+	m, mllp := g.(mllpDriver)
+	if !ok || !mllp {
+		return errBoundary
+	}
+	valid, outage := m.reply(wire, id)
+	if valid == nil {
 		return errEnvelope
 	}
 	tctx, cancel := context.WithTimeout(ctx, 4*time.Second)
@@ -114,18 +119,9 @@ func (a *agent) query(ctx context.Context, d device, c net.Conn, wire []byte, id
 	} else {
 		e = a.api(tctx, "query", map[string]any{"device_id": d.ID, "wire_b64": wire}, &answer)
 	}
-	okResult := false
-	if e == nil {
-		_, e = correlated(answer.Wire, "RSP^K11", id)
-		rows := bytes.Split(answer.Wire, []byte{13})
-		if e == nil && len(rows) >= 4 {
-			qak := strings.Split(string(rows[2]), "|")
-			okResult = len(qak) == 3 && qak[0] == "QAK" && qak[1] == q
-		}
-	}
-	if !okResult {
+	if e != nil || !valid(answer.Wire) {
 		a.issue(d.ID, "query_unavailable")
-		return writeAll(c, controlMessage("RSP^K11", id, "MSA|AE|"+id, "QAK|"+q+"|AE", "ERR|||207^UNAVAILABLE"))
+		return writeAll(c, outage)
 	}
 	var active []delivery
 	for _, item := range answer.Deliveries {
@@ -159,6 +155,11 @@ func (a *agent) query(ctx context.Context, d device, c net.Conn, wire []byte, id
 }
 func (a *agent) session(ctx context.Context, d device, c net.Conn) error {
 	defer c.Close()
+	g, ok := d.driver()
+	m, mllp := g.(mllpDriver)
+	if !ok || !mllp {
+		return errBoundary
+	}
 	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 	defer stop()
 	a.connected(d.ID, true)
@@ -174,36 +175,9 @@ func (a *agent) session(ctx context.Context, d device, c net.Conn) error {
 		if e != nil {
 			return e
 		}
-		h, e := envelope(wire)
-		if e != nil {
-			return e
-		}
 		c.SetWriteDeadline(time.Now().Add(responseTimeout))
-		switch h[8] {
-		case "ORU^R01":
-			if h[14] != "AL" || h[15] != "NE" || !d.can("results") {
-				return errEnvelope
-			}
-			code := "CA"
-			if e = a.store.capture(d, wire, "mllp_commit"); e != nil {
-				code = "CE"
-				a.issue(d.ID, "local_custody_failed")
-			}
-			if w := writeAll(c, controlMessage("ACK^R01", h[9], "MSA|"+code+"|"+h[9])); w != nil {
-				return w
-			}
-			if e != nil {
-				return e
-			}
-		case "QBP^Q11":
-			if h[14] != "NE" || h[15] != "AL" {
-				return errEnvelope
-			}
-			if e := a.query(ctx, d, c, wire, h[9]); e != nil {
-				return e
-			}
-		default:
-			return errEnvelope
+		if e := m.exchange(ctx, a, d, c, wire); e != nil {
+			return e
 		}
 		a.seen(d.ID)
 	}

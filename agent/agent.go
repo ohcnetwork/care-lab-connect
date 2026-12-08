@@ -265,10 +265,8 @@ func (a *agent) start(ctx context.Context, d device) running {
 		}
 		if d.can("results") || d.can("query") {
 			for ctx.Err() == nil {
-				if d.Connection.Transport == "mllp" {
-					_ = a.listen(ctx, d)
-				} else {
-					_ = a.serialLoop(ctx, d)
+				if g, ok := d.driver(); ok {
+					_ = g.serve(ctx, a, d)
 				}
 				if ctx.Err() != nil {
 					break

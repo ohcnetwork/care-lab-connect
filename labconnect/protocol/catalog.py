@@ -28,6 +28,9 @@ def _load(profile):
     Draft202012Validator(_read("profile.schema.json")).validate(data)
     if data["id"] != profile or not profile.endswith(f"-v{data['revision']}"):
         raise ProtocolError("profile_revision_mismatch")
+    from .drivers import get_driver  # drivers import this module
+
+    get_driver(data["driver"]).check_profile(data)
     return data
 
 
