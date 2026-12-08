@@ -10,11 +10,34 @@ Each column describes one instrument operation. **Simulated** means the release 
 
 | Model and firmware | Connection | Results | Barcode query | Order push | Cancel | Update | Corrections |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Athenese-Dx ADX-HEME-340](../profiles/adx-heme-340-v1.json)<br><code>V1.3.1.45 T2</code> | MLLP/TCP | Simulated | Draft | No | No | No | No |
 | [OHC Reference CBC](../profiles/cbc-hl7-v1.json)<br><code>sim-1.0</code> | MLLP/TCP | Simulated | Simulated | Simulated | No | No | Simulated |
 | [OHC Reference Chemistry](../profiles/chem-astm-v1.json)<br><code>sim-1.0</code> | ASTM serial | Simulated | No | No | No | No | Simulated |
 
 | Profile | Instrument assay | Specimen | Unit (UCUM) | Reference LOINC |
 | --- | --- | --- | --- | --- |
+| <code>adx-heme-340-v1</code> | <code>WBC</code> | <code>EDTA</code> | <code>10*9/L</code> | <code>6690-2</code> |
+| <code>adx-heme-340-v1</code> | <code>LYM</code> | <code>EDTA</code> | <code>10*9/L</code> | <code>731-0</code> |
+| <code>adx-heme-340-v1</code> | <code>MID</code> | <code>EDTA</code> | <code>10*9/L</code> | — |
+| <code>adx-heme-340-v1</code> | <code>GRAN</code> | <code>EDTA</code> | <code>10*9/L</code> | — |
+| <code>adx-heme-340-v1</code> | <code>LYM_PER</code> | <code>EDTA</code> | <code>%</code> | <code>736-9</code> |
+| <code>adx-heme-340-v1</code> | <code>MID_PER</code> | <code>EDTA</code> | <code>%</code> | — |
+| <code>adx-heme-340-v1</code> | <code>GRAN_PER</code> | <code>EDTA</code> | <code>%</code> | — |
+| <code>adx-heme-340-v1</code> | <code>RBC</code> | <code>EDTA</code> | <code>10*12/L</code> | <code>789-8</code> |
+| <code>adx-heme-340-v1</code> | <code>HGB</code> | <code>EDTA</code> | <code>g/dL</code> | <code>718-7</code> |
+| <code>adx-heme-340-v1</code> | <code>HCT</code> | <code>EDTA</code> | <code>%</code> | <code>4544-3</code> |
+| <code>adx-heme-340-v1</code> | <code>MCV</code> | <code>EDTA</code> | <code>fL</code> | <code>787-2</code> |
+| <code>adx-heme-340-v1</code> | <code>MCH</code> | <code>EDTA</code> | <code>pg</code> | <code>785-6</code> |
+| <code>adx-heme-340-v1</code> | <code>MCHC</code> | <code>EDTA</code> | <code>g/dL</code> | <code>786-4</code> |
+| <code>adx-heme-340-v1</code> | <code>RDW_CV</code> | <code>EDTA</code> | <code>%</code> | <code>788-0</code> |
+| <code>adx-heme-340-v1</code> | <code>RDW_SD</code> | <code>EDTA</code> | <code>fL</code> | <code>21000-5</code> |
+| <code>adx-heme-340-v1</code> | <code>PLT</code> | <code>EDTA</code> | <code>10*9/L</code> | <code>777-3</code> |
+| <code>adx-heme-340-v1</code> | <code>MPV</code> | <code>EDTA</code> | <code>fL</code> | <code>32623-1</code> |
+| <code>adx-heme-340-v1</code> | <code>PDW_CV</code> | <code>EDTA</code> | <code>%</code> | — |
+| <code>adx-heme-340-v1</code> | <code>PDW_SD</code> | <code>EDTA</code> | <code>fL</code> | — |
+| <code>adx-heme-340-v1</code> | <code>PCT</code> | <code>EDTA</code> | <code>%</code> | — |
+| <code>adx-heme-340-v1</code> | <code>PLCC</code> | <code>EDTA</code> | <code>10*9/L</code> | — |
+| <code>adx-heme-340-v1</code> | <code>PLCR</code> | <code>EDTA</code> | <code>%</code> | — |
 | <code>cbc-hl7-v1</code> | <code>WBC</code> | <code>EDTA</code> | <code>10*3/uL</code> | <code>6690-2</code> |
 | <code>cbc-hl7-v1</code> | <code>HGB</code> | <code>EDTA</code> | <code>g/dL</code> | <code>718-7</code> |
 | <code>cbc-hl7-v1</code> | <code>PLT</code> | <code>EDTA</code> | <code>10*3/uL</code> | <code>777-3</code> |

@@ -7,5 +7,20 @@
   "chem-astm-v1": {
     "GLU": {"system": "http://loinc.org", "code": "2345-7"},
     "CREA": {"system": "http://loinc.org", "code": "2160-0"}
+  },
+  "adx-heme-340-v1": {
+    "WBC": {"system": "http://loinc.org", "code": "6690-2"},
+    "LYM": {"system": "http://loinc.org", "code": "731-0"},
+    "LYM_PER": {"system": "http://loinc.org", "code": "736-9"},
+    "RBC": {"system": "http://loinc.org", "code": "789-8"},
+    "HGB": {"system": "http://loinc.org", "code": "718-7"},
+    "HCT": {"system": "http://loinc.org", "code": "4544-3"},
+    "MCV": {"system": "http://loinc.org", "code": "787-2"},
+    "MCH": {"system": "http://loinc.org", "code": "785-6"},
+    "MCHC": {"system": "http://loinc.org", "code": "786-4"},
+    "RDW_CV": {"system": "http://loinc.org", "code": "788-0"},
+    "RDW_SD": {"system": "http://loinc.org", "code": "21000-5"},
+    "PLT": {"system": "http://loinc.org", "code": "777-3"},
+    "MPV": {"system": "http://loinc.org", "code": "32623-1"}
   }
 }

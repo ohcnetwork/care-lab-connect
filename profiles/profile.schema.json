@@ -28,10 +28,13 @@
       "const": "+05:30"
     },
     "driver": {
-      "enum": [
-        "lc-hl7-2.5.1",
-        "lc-astm-serial"
-      ]
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]*$",
+      "description": "A driver registered in labconnect/protocol/drivers/."
+    },
+    "driver_config": {
+      "type": "object",
+      "description": "Settings for this model within its driver family; the driver validates them."
     },
     "transport": {
       "enum": [
@@ -308,6 +311,16 @@
             "type": "array",
             "minItems": 1,
             "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "source_codes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Every name or code the analyzer sends this assay under, for drivers that match on them.",
             "items": {
               "type": "string",
               "minLength": 1

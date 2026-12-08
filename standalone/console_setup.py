@@ -10,7 +10,7 @@ from .console import ConsoleError
 from .models import Mapping
 from .operators import operator_identifier, tenant
 
-PROFILE_IDS = ("cbc-hl7-v1", "chem-astm-v1")
+PROFILE_IDS = ("cbc-hl7-v1", "chem-astm-v1", "adx-heme-340-v1")
 MODES = {
     "query": "Barcode query",
     "push": "Automatic order delivery",

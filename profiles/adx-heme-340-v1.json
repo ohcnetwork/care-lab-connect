@@ -1,0 +1,391 @@
+{
+  "id": "adx-heme-340-v1",
+  "revision": 1,
+  "model": "Athenese-Dx ADX-HEME-340",
+  "firmware": "V1.3.1.45 T2",
+  "source": "ADX Auto Hematology Analyzer HL7 Interface User's Manual (HL7 v2.3.1, network port)",
+  "source_timezone": "+05:30",
+  "driver": "adx-hl7-2.3.1",
+  "transport": "tcp-mllp",
+  "device_roles": [
+    "tcp-client"
+  ],
+  "capabilities": {
+    "results": {
+      "supported": true,
+      "evidence": "simulated"
+    },
+    "query": {
+      "supported": true,
+      "evidence": "draft"
+    },
+    "push": {
+      "supported": false,
+      "evidence": "draft"
+    },
+    "cancel": {
+      "supported": false,
+      "evidence": "draft"
+    },
+    "update": {
+      "supported": false,
+      "evidence": "draft"
+    },
+    "corrections": {
+      "supported": false,
+      "evidence": "draft"
+    }
+  },
+  "identity": {
+    "sample": "OBR-3",
+    "run": "OBR-3 and OBR-7",
+    "message": "MSH-10 and MSH-7",
+    "delivery": "MSH-10"
+  },
+  "timing_ms": {
+    "frame": 5000,
+    "query": 4000,
+    "acceptance": 4000
+  },
+  "wire": {
+    "envelope": "MLLP; 0x02 heartbeat bytes between frames are discarded",
+    "messages": [
+      "ORU^R01",
+      "ACK^R01",
+      "ORM^O01",
+      "ORR^O02"
+    ],
+    "ack": "ORU original-mode ACK^R01 with MSA AA/AE after durable custody, echoing MSH-11",
+    "checksum": "none",
+    "retries": 0,
+    "max_frame_data": 1048576,
+    "max_message_bytes": 1048576
+  },
+  "driver_config": {
+    "sample_field": "OBR-3",
+    "specimen": "EDTA",
+    "not_results": "LINE|HISTOGRAM|SCATTERGRAM|^(?:15[0-9]{3}|30525-0|32207-3|8080-0|8081-1|PDW|NLR|PLR)(?:\\^|$)",
+    "worklist": "orm-o01",
+    "order_item": "00001^Automated Count^99MRC"
+  },
+  "assays": [
+    {
+      "code": "WBC",
+      "unit": "10*9/L",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "WBC",
+        "6690-2"
+      ]
+    },
+    {
+      "code": "LYM",
+      "unit": "10*9/L",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "LYMPH#",
+        "LYM#",
+        "731-0"
+      ]
+    },
+    {
+      "code": "MID",
+      "unit": "10*9/L",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "MID#",
+        "10027"
+      ]
+    },
+    {
+      "code": "GRAN",
+      "unit": "10*9/L",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "GRAN#",
+        "10028"
+      ]
+    },
+    {
+      "code": "LYM_PER",
+      "unit": "%",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "LYMPH%",
+        "LYM%",
+        "736-9"
+      ]
+    },
+    {
+      "code": "MID_PER",
+      "unit": "%",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "MID%",
+        "10029"
+      ]
+    },
+    {
+      "code": "GRAN_PER",
+      "unit": "%",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "GRAN%",
+        "10030"
+      ]
+    },
+    {
+      "code": "RBC",
+      "unit": "10*12/L",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "RBC",
+        "789-8"
+      ]
+    },
+    {
+      "code": "HGB",
+      "unit": "g/dL",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "HGB",
+        "718-7"
+      ]
+    },
+    {
+      "code": "HCT",
+      "unit": "%",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "HCT",
+        "4544-3"
+      ]
+    },
+    {
+      "code": "MCV",
+      "unit": "fL",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "MCV",
+        "787-2"
+      ]
+    },
+    {
+      "code": "MCH",
+      "unit": "pg",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "MCH",
+        "785-6"
+      ]
+    },
+    {
+      "code": "MCHC",
+      "unit": "g/dL",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "MCHC",
+        "786-4"
+      ]
+    },
+    {
+      "code": "RDW_CV",
+      "unit": "%",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "RDW-CV",
+        "788-0"
+      ]
+    },
+    {
+      "code": "RDW_SD",
+      "unit": "fL",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "RDW-SD",
+        "RWD-SD",
+        "21000-5"
+      ]
+    },
+    {
+      "code": "PLT",
+      "unit": "10*9/L",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "PLT",
+        "777-3"
+      ]
+    },
+    {
+      "code": "MPV",
+      "unit": "fL",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "MPV",
+        "32623-1"
+      ]
+    },
+    {
+      "code": "PDW_CV",
+      "unit": "%",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "PDW-CV",
+        "32207-4"
+      ]
+    },
+    {
+      "code": "PDW_SD",
+      "unit": "fL",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "PDW-SD",
+        "32207-5"
+      ]
+    },
+    {
+      "code": "PCT",
+      "unit": "%",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "PCT",
+        "10002"
+      ]
+    },
+    {
+      "code": "PLCC",
+      "unit": "10*9/L",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "PLCC",
+        "10013"
+      ]
+    },
+    {
+      "code": "PLCR",
+      "unit": "%",
+      "specimen": "EDTA",
+      "flags": [
+        "N",
+        "H",
+        "L"
+      ],
+      "source_codes": [
+        "PLCR",
+        "10014"
+      ]
+    }
+  ],
+  "orders": {
+    "dispatch": "barcode query only; one ORC per ORM^O01",
+    "duplicate": "repeated queries retain work identity",
+    "amendment": "reconcile after send",
+    "cancellation": "suppress before send; reconcile after send",
+    "correction": "edited-result retransmission is unqualified and creates review"
+  }
+}

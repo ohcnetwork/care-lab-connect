@@ -352,3 +352,78 @@ func TestPartialNativeReplyAndOversizeBound(t *testing.T) {
 		t.Fatal("unsupported reply accepted")
 	}
 }
+func adxPeer() device {
+	return device{ID: "adx", Status: "simulated", Profile: "adx-heme-340-v1", Capabilities: []string{"results", "query"}, Connection: connection{Transport: "mllp", Listen: "127.0.0.1:1234", PeerIP: "127.0.0.1"}}
+}
+func TestADXHeartbeatCustodyAndQC(t *testing.T) {
+	for _, tc := range []struct {
+		vector, want string
+		fault        bool
+	}{
+		{"result", "|ACK^R01|4|P|2.3.1||||||UNICODE\rMSA|AA|4\r", false},
+		{"qc", "|ACK^R01|6|Q|2.3.1||||||UNICODE\rMSA|AA|6\r", false},
+		{"result", "MSA|AE|4\r", true},
+		{"bare", "MSA|AA|4\r", false},
+	} {
+		s := storage(t)
+		if tc.fault {
+			s.Close()
+		}
+		a := &agent{store: s, health: map[string]heartbeat{}, active: map[string]int{}}
+		c, up := net.Pipe()
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() { done <- a.session(ctx, adxPeer(), up) }()
+		wire := []byte(vectors(t, "adx-heme-340")[tc.vector])
+		if tc.vector == "bare" {
+			// No CR between the last segment and FS.
+			wire = []byte(vectors(t, "adx-heme-340")["result"])
+			wire = append(wire[:len(wire)-3:len(wire)-3], 28, 13)
+		}
+		_ = c.SetDeadline(time.Now().Add(time.Second))
+		if _, e := c.Write(append([]byte{2, 2}, wire...)); e != nil {
+			t.Fatal(e)
+		}
+		ack, e := readMLLP(bufio.NewReader(c))
+		if e != nil || !bytes.Contains(ack, []byte(tc.want)) {
+			t.Fatalf("%s: ack %q, %v", tc.vector, ack, e)
+		}
+		if !tc.fault {
+			if r, e := capture(s); e != nil || !bytes.Equal(r.Wire, wire) {
+				t.Fatal("heartbeat bytes leaked into custody")
+			}
+		}
+		c.Close()
+		cancel()
+		<-done
+	}
+}
+func TestADXUnavailableQuery(t *testing.T) {
+	api := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "outage", 503) }))
+	defer api.Close()
+	a := &agent{store: storage(t), cfg: settings{Server: api.URL + "/"}, client: api.Client(), health: map[string]heartbeat{}, active: map[string]int{}}
+	c, up := net.Pipe()
+	done := make(chan error, 1)
+	go func() { done <- a.session(context.Background(), adxPeer(), up) }()
+	_ = c.SetDeadline(time.Now().Add(6 * time.Second))
+	if _, e := c.Write([]byte(vectors(t, "adx-heme-340")["query"])); e != nil {
+		t.Fatal(e)
+	}
+	reply, e := readMLLP(bufio.NewReader(c))
+	c.Close()
+	<-done
+	if e != nil || !bytes.Contains(reply, []byte("|ORR^O02|7|P|2.3.1|")) || !bytes.HasSuffix(reply, []byte("\rMSA|AE|7\r\x1c\r")) || bytes.Contains(reply, []byte("1960")) {
+		t.Fatalf("outage reply %q, %v", reply, e)
+	}
+}
+func TestADXRejectsPush(t *testing.T) {
+	d := adxPeer()
+	if d.validate() != nil {
+		t.Fatal("valid 340 binding rejected")
+	}
+	d.Capabilities = append(d.Capabilities, "push")
+	d.Connection.PushAddress = "127.0.0.1:1235"
+	if d.validate() == nil {
+		t.Fatal("340 has no push direction")
+	}
+}
