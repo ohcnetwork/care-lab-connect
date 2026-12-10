@@ -12,7 +12,7 @@
           <tbody>{% for o in activity.observations %}<tr>
             <th scope="row">{{ o.title }}<div class="muted">{{ o.code }}</div></th>
             <td>{{ o.unit|default:"Unspecified" }}{% if o.method %}<div>{{ o.method }}</div>{% endif %}</td>
-            <td>{% if o.choices %}<select aria-label="Instrument assay for {{ o.title }}" name="assay_{{ o.id }}"><option value="">Choose assay</option>{% for code in o.choices %}<option{% if code == o.source_code %} selected{% endif %}>{{ code }}</option>{% endfor %}</select>{% else %}No compatible assay{% endif %}</td>
+            <td>{% if o.choices %}<select aria-label="Instrument assay for {{ o.title }}" name="assay_{{ o.key }}"><option value="">Choose assay</option>{% for code in o.choices %}<option{% if code == o.source_code %} selected{% endif %}>{{ code }}</option>{% endfor %}</select>{% else %}No compatible assay{% endif %}</td>
             <td>{{ o.status_name }}{% if o.reason %}<div class="muted">{{ o.reason }}</div>{% endif %}</td>
           </tr>{% endfor %}</tbody>
         </table></div>

@@ -11,7 +11,12 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from .activity_config import activity_evidence, activity_mapping_ids, activity_slugs
+from .activity_config import (
+    activity_evidence,
+    activity_mapping_ids,
+    activity_slugs,
+    component_code,
+)
 from .care_api import CareUnavailable, client, order_in_scope
 from .clinical_models import BenchRoute, ScanCursor, SourceAnalyte, TubeAlias, TubeLink
 from .models import Assignment, Attempt, Device, Issue, Mapping
@@ -140,8 +145,26 @@ def approvals(device, panel, definition, tube):
         for m in maps
         if m.direction == ("result" if device.mode == "results" else "order")
     ]
+    components = {
+        component_code(c): (c.get("permitted_unit") or {}).get("code", "")
+        for c in definition.get("component") or []
+    }
+    if components:
+        # One result mapping per component, each in its component's unit.
+        if (
+            approved is None
+            or device.mode != "results"
+            or sorted(m.component_code for m in result) != sorted(components)
+            or any(m.unit != components.get(m.component_code) for m in maps)
+        ):
+            return None
+        order = result[:1]
     approved_unit = (definition.get("permitted_unit") or {}).get("code", "")
-    if len(order) != 1 or not result or any(m.unit != approved_unit for m in maps):
+    if (
+        len(order) != 1
+        or not result
+        or (not components and any(m.unit != approved_unit for m in maps))
+    ):
         return None
     return {
         "code": order[0].source_code,
@@ -160,6 +183,7 @@ def approvals(device, panel, definition, tube):
                 "unit": m.unit,
                 "version": m.version,
                 "coding_system": m.coding_system,
+                **({"component": m.component_code} if components else {}),
             }
             for m in result
         ],
@@ -254,9 +278,33 @@ def remote_observations(care, order):
     return observations
 
 
+def _same_value(actual, expected):
+    actual, expected = actual or {}, expected or {}
+    return (
+        actual.get("value") == expected.get("value")
+        and (actual.get("unit") or {}).get("code")
+        == (expected.get("unit") or {}).get("code")
+        and (actual.get("unit") or {}).get("system")
+        == (expected.get("unit") or {}).get("system")
+    )
+
+
+def _same_components(actual, expected):
+    if expected is None:
+        return True
+    actual = sorted(actual or [], key=component_code)
+    expected = sorted(expected, key=component_code)
+    return len(actual) == len(expected) and all(
+        component_code(a) == component_code(e)
+        and (a.get("code") or {}).get("system") == (e.get("code") or {}).get("system")
+        and a.get("note") == e.get("note")
+        and _same_value(a.get("value"), e.get("value"))
+        for a, e in zip(actual, expected, strict=True)
+    )
+
+
 def observation_matches(obs, expected, username):
     """Prove a remote observation belongs to this exact write intent."""
-    actual = obs.get("value") or {}
     try:
         same_time = datetime.fromisoformat(
             obs["effective_datetime"]
@@ -272,11 +320,8 @@ def observation_matches(obs, expected, username):
         and (obs.get("created_by") or {}).get("username") == username
         and (obs.get("observation_definition") or {}).get("id")
         == expected["definition_id"]
-        and actual.get("value") == expected["value"].get("value")
-        and (actual.get("unit") or {}).get("code")
-        == (expected["value"].get("unit") or {}).get("code")
-        and (actual.get("unit") or {}).get("system")
-        == (expected["value"].get("unit") or {}).get("system")
+        and _same_value(obs.get("value"), expected["value"])
+        and _same_components(obs.get("component"), expected.get("components"))
     )
 
 

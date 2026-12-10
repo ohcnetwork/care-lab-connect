@@ -5,13 +5,24 @@ import os
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import requests
 from django.test import SimpleTestCase, override_settings
+from django.utils import timezone
+from rest_framework.test import APITransactionTestCase
 
 from standalone.care_api import Care, CareUnavailable, Credentials
-from standalone.clinical_results import NeedsReview, _apply, _matching_report
+from standalone.clinical_models import SourceAnalyte
+from standalone.clinical_results import (
+    NeedsReview,
+    _apply,
+    _matching_report,
+    process_receipt,
+)
+from standalone.models import Assignment, Device, Receipt
+from tests.test_standalone_activity import FACILITY as ACTIVITY_FACILITY
+from tests.test_standalone_activity import SetupActivities
 
 FACILITY = "11ef06f5-90ec-47b9-ac8d-cfde55eec817"
 
@@ -189,14 +200,14 @@ class DurableReadbackTests(SimpleTestCase):
             "value": "1.20",
             "unit": {"code": "mg/dL", "system": "http://unitsofmeasure.org"},
         }
-        self.expected = {
+        self.expected: dict[str, Any] = {
             "note": "Unique synthetic source",
             "definition_id": self.definition,
             "value": self.value,
             "effective_datetime": "2026-12-06T12:30:00+05:30",
             "value_type": "quantity",
         }
-        self.observation = {
+        self.observation: dict[str, Any] = {
             "id": self.obs,
             "note": self.expected["note"],
             "created_by": {"username": "bridge"},
@@ -256,6 +267,32 @@ class DurableReadbackTests(SimpleTestCase):
                 self.recover()
         self.care.add_observation.assert_not_called()
 
+    def test_component_readback_requires_every_component(self):
+        part: dict[str, Any] = {
+            "code": {"system": "http://loinc.org", "code": "736-9"},
+            "value": {"value": "20.0", "unit": self.value["unit"]},
+            "note": "Lab Connect source 1.",
+        }
+        other: dict[str, Any] = {
+            **part,
+            "code": {"system": "http://loinc.org", "code": "731-0"},
+        }
+        self.expected.update(value={}, components=[part, other])
+        self.observation.update(value={}, component=[other, part])
+        self.assertEqual(self.recover().observation_id, self.obs)
+        for components in [
+            [part],
+            [part, other, other],
+            [part, {**other, "note": "changed"}],
+            [part, {**other, "value": {**other["value"], "value": "21.0"}}],
+            [part, {**other, "code": {"system": "urn:other", "code": "731-0"}}],
+        ]:
+            with self.subTest(components=components), self.assertRaises(NeedsReview):
+                self.report["observations"] = [
+                    {**self.observation, "component": components}
+                ]
+                self.recover()
+
     def test_loss_of_report_ack_and_final_or_duplicate_report(self):
         anchor = Mock(patient_id=self.patient, report_id=None, attempted_at=True)
         marker = "Unique synthetic report"
@@ -275,3 +312,196 @@ class DurableReadbackTests(SimpleTestCase):
                 self.care.reports.return_value = listing
                 _matching_report(self.care, self.order, anchor, marker)
         self.care.create_report.assert_not_called()
+
+
+@override_settings(
+    LABCONNECT_TENANT="configuration",
+    LABCONNECT_FACILITY_ID=ACTIVITY_FACILITY,
+    LABCONNECT_DEMO=True,
+)
+class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
+    """One CARE observation with components from several analyzer values."""
+
+    def setUp(self):
+        super().setUp()
+        self.results_only()
+        self.diff = self.blood_count()
+        self.panel["observation_result_requirements"].append(self.diff)
+        chosen = self.selection(
+            self.panel,
+            overrides=[
+                {
+                    "definition_id": self.diff["id"],
+                    "component_code": c,
+                    "source_code": a,
+                }
+                for c, _, a, _ in self.PARTS
+            ],
+        )
+        self.assertEqual(self.confirm(chosen).status_code, 200)
+        Device.objects.filter(pk=self.device.pk).update(status="bench_verified")
+        self.device.refresh_from_db()
+        self.location, self.patient = str(uuid4()), str(uuid4())
+        self.tube = {
+            "id": str(uuid4()),
+            "accession_identifier": "1960",
+            "status": "available",
+            "received_time": "2026-12-08T09:00:00+05:30",
+            "specimen_type": {"system": "urn:test:specimens", "code": "EDTA"},
+            "specimen_definition": {"id": self.specimen["id"]},
+        }
+        self.order = {
+            "id": str(uuid4()),
+            "status": "active",
+            "intent": "order",
+            "activity_definition": {"id": self.panel["id"]},
+            "created_date": "2026-12-08T08:00:00+05:30",
+            "modified_date": "2026-12-08T08:00:00+05:30",
+            "locations": [{"id": self.location}],
+            "specimens": [self.tube],
+            "diagnostic_reports": [],
+            "encounter": {
+                "id": str(uuid4()),
+                "facility": {"id": ACTIVITY_FACILITY},
+                "patient": {"id": self.patient},
+            },
+        }
+        self.reports: list[dict[str, Any]] = []
+        definitions = {
+            d["slug"]: d for d in self.panel["observation_result_requirements"]
+        }
+        remote = self.remote
+        remote.facility, remote.username = ACTIVITY_FACILITY, "bridge"
+        remote.label.side_effect = lambda code: (
+            ("found", (self.order, self.tube)) if code == "1960" else ("missing", None)
+        )
+        remote.order.side_effect = (
+            lambda pk: self.order if str(pk) == self.order["id"] else None
+        )
+        remote.panel.side_effect = lambda order: self.panel
+        remote.reports.side_effect = lambda patient, order_id: [
+            {k: r[k] for k in ("id", "status", "note", "modified_date")}
+            for r in self.reports
+        ]
+        remote.report.side_effect = lambda patient, pk: next(
+            (r for r in self.reports if r["id"] == str(pk)), None
+        )
+
+        def create_report(patient, body):
+            self.reports.append(
+                {
+                    "id": str(uuid4()),
+                    "status": body["status"],
+                    "note": body["note"],
+                    "modified_date": "2026-12-08T09:10:00+05:30",
+                    "service_request": {"id": body["service_request"]},
+                    "encounter": self.order["encounter"],
+                    "created_by": {"username": "bridge"},
+                    "observations": [],
+                }
+            )
+
+        def add_observation(patient, report, body):
+            target = next(r for r in self.reports if r["id"] == str(report))
+            target["observations"].append(
+                {
+                    **body["observation"],
+                    "id": str(uuid4()),
+                    "observation_definition": {
+                        "id": definitions[body["observation_definition"]]["id"]
+                    },
+                    "created_by": {"username": "bridge"},
+                    "updated_by": {"username": "bridge"},
+                }
+            )
+
+        remote.create_report.side_effect = create_report
+        remote.add_observation.side_effect = add_observation
+        self.enterContext(
+            patch("standalone.clinical_results.scoped", return_value=remote)
+        )
+        self.enterContext(patch.dict(os.environ, {"CARE_LOCATION_IDS": self.location}))
+
+    def receive(self, values):
+        source = {
+            "comparator": "",
+            "reference_range": "",
+            "flags": "N",
+            "status": "F",
+            "instrument_time": "2026-12-08T09:05:00+05:30",
+            "value_type": "numeric",
+        }
+        parsed = {
+            "work_id": None,
+            "work_version": None,
+            "message_id": str(uuid4()),
+            "run_id": "1960:20261208090500",
+            "accession": "1960",
+            "specimen_type": "EDTA",
+            "sample_kind": "patient",
+            "analytes": [
+                {**source, "code": code, "value": value, "unit": unit}
+                for code, value, unit in values
+            ],
+        }
+        receipt = Receipt.objects.create(
+            device=self.device,
+            profile=self.device.profile,
+            edge_id=uuid4(),
+            wire=b"synthetic",
+            digest=parsed["message_id"],
+            captured_at=timezone.now(),
+        )
+        with patch("standalone.clinical_results.parse_result", return_value=parsed):
+            return process_receipt(receipt.pk), receipt
+
+    def test_components_round_trip_as_one_observation(self):
+        values = [("WBC", "10.7", "10*3/uL")] + [
+            (assay, str(10 + i), unit)
+            for i, (_, _, assay, unit) in enumerate(self.PARTS)
+        ]
+        status, receipt = self.receive(values)
+        self.assertEqual(status, "processed")
+        self.assertEqual(self.remote.add_observation.call_count, 2)
+        observations = {
+            o["observation_definition"]["id"]: o
+            for o in self.reports[0]["observations"]
+        }
+        self.assertEqual(observations[self.wbc["id"]]["value"]["value"], "10.7")
+        self.assertNotIn("component", observations[self.wbc["id"]])
+        diff = observations[self.diff["id"]]
+        self.assertEqual(diff["value"], {})
+        self.assertEqual(
+            [
+                (c["code"]["code"], c["value"]["value"], c["value"]["unit"]["code"])
+                for c in diff["component"]
+            ],
+            [
+                (code, str(10 + i), unit)
+                for i, (code, _, _, unit) in enumerate(self.PARTS)
+            ],
+        )
+        rows = SourceAnalyte.objects.filter(receipt=receipt)
+        self.assertEqual(set(rows.values_list("disposition", flat=True)), {"posted"})
+        self.assertEqual(
+            set(rows.exclude(code="WBC").values_list("observation_id", flat=True)),
+            {UUID(diff["id"])},
+        )
+        work = Assignment.objects.get(device=self.device)
+        self.assertEqual(work.status, "completed")
+
+    def test_missing_component_is_held_for_review_and_nothing_is_posted(self):
+        values = [
+            (assay, "1.0", unit) for _, _, assay, unit in self.PARTS if assay != "PLT"
+        ]
+        status, receipt = self.receive(values)
+        self.assertEqual(status, "review")
+        self.remote.add_observation.assert_not_called()
+        self.assertEqual(
+            set(
+                SourceAnalyte.objects.filter(receipt=receipt).values_list(
+                    "disposition", flat=True
+                )
+            ),
+            {"review"},
+        )

@@ -91,6 +91,33 @@ class SetupActivities(TestCase):
             "permitted_unit": {"system": "http://unitsofmeasure.org", "code": unit},
         }
 
+    # (component code, display, profile assay, unit); only HGB has a reference coding.
+    PARTS = [
+        ("718-7", "Hemoglobin", "HGB", "g/dL"),
+        ("urn-plt", "Platelets", "PLT", "10*3/uL"),
+    ]
+
+    def blood_count(self):
+        """A CARE definition that bundles several analyzer values as components."""
+        d = self.observation("Blood count", "urn-count", "%")
+        d.pop("permitted_unit")
+        d["permitted_data_type"] = "string"
+        d["component"] = [
+            {
+                "code": {"system": "http://loinc.org", "code": code, "display": name},
+                "permitted_data_type": "quantity",
+                "permitted_unit": {"system": "http://unitsofmeasure.org", "code": unit},
+                "qualified_ranges": [],
+            }
+            for code, name, _, unit in self.PARTS
+        ]
+        return d
+
+    def results_only(self):
+        self.device.mode = "results"
+        self.device.capabilities = ["results"]
+        self.device.save()
+
     def activity(self, slug, requirements):
         return {
             "id": str(uuid4()),
@@ -245,6 +272,65 @@ class ActivityApprovals(SetupActivities, APITestCase):
         )
         self.assertEqual(self.confirm(chosen).status_code, 400)
         self.assertFalse(Mapping.objects.exists())
+
+    def test_component_definition_maps_one_assay_per_component(self):
+        self.results_only()
+        diff = self.blood_count()
+        self.panel["observation_result_requirements"].append(diff)
+        rows = self.preview(self.selection(self.panel)).json()["activities"][0][
+            "observations"
+        ]
+        parts = [r for r in rows if r["id"] == diff["id"]]
+        self.assertEqual(
+            [r["key"] for r in parts],
+            [f"{diff['id']}|{code}" for code, *_ in self.PARTS],
+        )
+        # The reference coding auto-matches HGB; PLT needs a choice.
+        self.assertEqual(
+            [(r["component"], r["source_code"], r["status"]) for r in parts],
+            [("718-7", "HGB", "matched"), ("urn-plt", "", "select")],
+        )
+        self.assertIn("PLT", parts[1]["choices"])
+        self.assertNotIn("HGB", parts[1]["choices"])
+        chosen = self.selection(
+            self.panel,
+            overrides=[
+                {
+                    "definition_id": diff["id"],
+                    "component_code": code,
+                    "source_code": assay,
+                }
+                for code, _, assay, _ in self.PARTS
+            ],
+        )
+        self.assertEqual(self.preview(chosen).json()["blockers"], [])
+        self.assertEqual(self.confirm(chosen).status_code, 200)
+        self.assertEqual(
+            dict(
+                Mapping.objects.filter(definition_id=diff["id"]).values_list(
+                    "source_code", "component_code"
+                )
+            ),
+            {assay: code for code, _, assay, _ in self.PARTS},
+        )
+        self.assertFalse(Mapping.objects.filter(direction="order").exists())
+        self.device.refresh_from_db()
+        self.assertEqual(
+            len(activity_mapping_ids(self.device, self.panel, diff["id"])),
+            len(self.PARTS),
+        )
+        self.assertEqual(
+            len(activity_mapping_ids(self.device, self.panel, self.wbc["id"])), 1
+        )
+        # Changing a component unit in CARE invalidates the saved approval.
+        diff["component"][0]["permitted_unit"]["code"] = "mg/dL"
+        self.assertIsNone(activity_evidence(self.device, self.panel))
+
+    def test_component_definition_needs_results_only_machine(self):
+        self.panel["observation_result_requirements"].append(self.blood_count())
+        preview = self.preview(self.selection(self.panel)).json()
+        self.assertEqual(len(preview["blockers"]), len(self.PARTS))
+        self.assertIn("results-only machine", preview["blockers"][0])
 
     def test_new_devices_require_selection_and_legacy_devices_keep_prior_policy(self):
         self.assertIsNone(activity_evidence(self.device, self.panel))

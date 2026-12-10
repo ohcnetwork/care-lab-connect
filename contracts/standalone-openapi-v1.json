@@ -68,6 +68,11 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "component_code": {
+                  "default": "",
+                  "maxLength": 100,
+                  "type": "string"
+                },
                 "contract_version": {
                   "maximum": 1,
                   "minimum": 1,
@@ -750,6 +755,11 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "component_code": {
+                  "default": "",
+                  "maxLength": 100,
+                  "type": "string"
+                },
                 "contract_version": {
                   "maximum": 1,
                   "minimum": 1,

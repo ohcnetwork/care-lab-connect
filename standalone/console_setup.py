@@ -6,6 +6,7 @@ from django.core import signing
 
 from labconnect.protocol import get_profile
 
+from .activity_config import row_key
 from .console import ConsoleError
 from .models import Mapping
 from .operators import operator_identifier, tenant
@@ -133,7 +134,11 @@ def _review(request, dashboard, api, machine, selected, overrides, query):
     payload = {
         "activities": [{"id": a["id"], "slug": a["slug"]} for a in selected],
         "overrides": [
-            {"definition_id": key, "source_code": value}
+            {
+                "definition_id": key.partition("|")[0],
+                "component_code": key.partition("|")[2],
+                "source_code": value,
+            }
             for key, value in overrides.items()
             if value
         ],
@@ -144,7 +149,7 @@ def _review(request, dashboard, api, machine, selected, overrides, query):
         for row in panel["observations"]:
             row["status_name"] = MAPPING_STATES[row["status"]]
             if row["choices"]:
-                choices[row["id"]] = row["source_code"] or ""
+                choices[row["key"]] = row["source_code"] or ""
     review = {
         "user": str(request.user.pk),
         "machine": str(machine["id"]),
@@ -212,7 +217,8 @@ def _machine_action(request, dashboard, api):
         _fail("Reload the complete mapping review.")
     if op == "review-changes" or choices != state["choices"]:
         overrides = {
-            o["definition_id"]: o["source_code"] for o in state["payload"]["overrides"]
+            row_key(o["definition_id"], o.get("component_code", "")): o["source_code"]
+            for o in state["payload"]["overrides"]
         }
         overrides.update(
             {

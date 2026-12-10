@@ -122,6 +122,8 @@ class Mapping(Record):
     specimen_type = models.CharField(max_length=100)
     method = models.CharField(max_length=100)
     unit = models.CharField(max_length=100)
+    # The CARE component code inside a multi-value definition; blank for a single value.
+    component_code = models.CharField(max_length=100, blank=True, default="")
     coding_system = models.CharField(max_length=255)
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
 
