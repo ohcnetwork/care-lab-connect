@@ -3,8 +3,7 @@
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from django.conf import settings
-
+from . import site
 from .clinical_views import rows as clinical_rows
 from .console import ConsoleError
 from .models import Assignment
@@ -45,7 +44,7 @@ def permission(dashboard, role):
 
 
 def care_origin():
-    configured = getattr(settings, "CARE_WEB_URL", "")
+    configured = site.current()["web_url"]
     try:
         url = urlsplit(configured or "")
     except ValueError:
@@ -76,7 +75,7 @@ def work_context(dashboard, api, *, search="", instrument=""):
     devices = {str(d["id"]): d for d in dashboard["devices"]}
     reports: dict[str, dict[str, dict]] = {}
     origin = care_origin()
-    facility = identifier(settings.LABCONNECT_FACILITY_ID)
+    facility = identifier(site.current()["facility_id"])
     for item in dashboard["clinical_links"]:
         work, report = (
             str(item["assignment_id"]),
@@ -166,14 +165,14 @@ def case_context(api, candidate):
     # A held result may point at a manual or signed native observation whose
     # report does not appear among the dashboard's successfully posted results.
     references = (
-        clinical_rows(settings.LABCONNECT_FACILITY_ID)
+        clinical_rows(site.current()["facility_id"])
         .filter(pk=case["id"])
         .values("patient_id", "report_id", "assignment__service_request_id")
         .first()
     )
     if references:
         origin = care_origin()
-        facility = identifier(settings.LABCONNECT_FACILITY_ID)
+        facility = identifier(site.current()["facility_id"])
         case["native_report"] = report_link(
             origin, facility, references["patient_id"], references["report_id"]
         )
@@ -216,7 +215,7 @@ def issue_context(dashboard, value):
         assignment_status = (
             Assignment.objects.filter(
                 pk=issue["assignment_id"],
-                device__gateway__facility_id=settings.LABCONNECT_FACILITY_ID,
+                device__gateway__facility_id=site.facility_id(),
                 device__gateway__tenant=tenant(),
             )
             .values_list("status", flat=True)

@@ -15,6 +15,8 @@ from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from rest_framework.exceptions import PermissionDenied
 
+from . import site
+
 ROLES = ("read", "review", "approve", "manage")
 # Namespace for stable public operator references in activation and audit evidence.
 OPERATOR_NAMESPACE = uuid.UUID("c0e32375-36be-45fc-b169-3d9dbf7cb638")
@@ -28,12 +30,14 @@ def tenant():
 
 
 def facility_uuid():
-    try:
-        return uuid.UUID(str(settings.LABCONNECT_FACILITY_ID))
-    except (AttributeError, ValueError) as exc:
-        raise ImproperlyConfigured(
-            "Set LABCONNECT_FACILITY_ID to a CARE facility UUID."
-        ) from exc
+    if facility := site.facility_id():
+        return facility
+    raise ImproperlyConfigured("Choose the CARE facility on the setup page.")
+
+
+def installer(user):
+    """Field-team accounts (labconnect_operator --installer): setup page plus every role."""
+    return bool(user.is_authenticated and user.is_active and user.is_staff)
 
 
 def role_names():
@@ -55,6 +59,8 @@ def permissions(user, facility):
         or str(facility) != str(facility_uuid())
     ):
         return grants
+    if installer(user):
+        return dict.fromkeys(ROLES, True)
     names = role_names()
     memberships = set(
         user.groups.filter(name__in=names.values()).values_list("name", flat=True)
@@ -85,13 +91,9 @@ def session_info(request):
             if signed_in
             else None,
             "facility_id": str(facility) if signed_in else None,
-            "facility_name": getattr(settings, "LABCONNECT_FACILITY_NAME", "Laboratory")
-            if signed_in
-            else None,
+            "facility_name": site.current()["facility_name"] if signed_in else None,
             "tenant": tenant() if signed_in else None,
-            "care_web_url": getattr(settings, "CARE_WEB_URL", "") or None
-            if signed_in
-            else None,
+            "care_web_url": site.current()["web_url"] or None if signed_in else None,
             "permissions": granted,
         }
     )

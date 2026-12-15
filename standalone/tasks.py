@@ -6,6 +6,7 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
+from . import site
 from .clinical import process_receipt, reconcile_page
 from .models import Device, Issue, Receipt
 
@@ -13,7 +14,7 @@ from .models import Device, Issue, Receipt
 def reconcile():
     devices = Device.objects.filter(
         gateway__tenant=settings.LABCONNECT_TENANT,
-        gateway__facility_id=settings.LABCONNECT_FACILITY_ID,
+        gateway__facility_id=site.facility_id(),
         gateway__revoked=False,
         paused=False,
         status__in=["simulated", "bench_verified"],

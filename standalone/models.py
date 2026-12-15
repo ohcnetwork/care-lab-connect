@@ -256,3 +256,34 @@ class Audit(Record):
 
 
 from . import clinical_models  # noqa: E402,F401
+
+
+class CareConnection(models.Model):
+    """The CARE deployment, facility and service account chosen on the setup page. One row.
+
+    When no row exists, the env file's CARE_* settings apply (installs from before the setup page).
+    """
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    api_url = models.URLField()
+    web_url = models.URLField()
+    facility_id = models.UUIDField()
+    facility_name = models.CharField(max_length=255)
+    location_ids = models.JSONField(default=list)
+    username = models.CharField(max_length=150)
+    # Encrypted with a key derived from LABCONNECT_SECRET_KEY (site.seal/unseal). It cannot be
+    # hashed: Lab Connect must send the password itself to CARE's login.
+    password = models.TextField()
+    account_id = models.UUIDField(null=True)
+    password_changed_at = models.DateTimeField()
+    checked_at = models.DateTimeField(null=True)
+    check_error = models.TextField(blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(id=1), name="ls_one_care_connection")
+        ]

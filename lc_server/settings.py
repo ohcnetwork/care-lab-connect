@@ -10,10 +10,12 @@ if not SECRET_KEY.strip():
     raise ImproperlyConfigured("Set LABCONNECT_SECRET_KEY to a private random secret.")
 DEBUG = False
 LABCONNECT_DEMO = Env().bool("LABCONNECT_DEMO", default=False)
-LABCONNECT_TENANT = os.environ["LABCONNECT_TENANT"]
-LABCONNECT_FACILITY_ID = os.environ["LABCONNECT_FACILITY_ID"]
+# The CARE connection normally comes from the setup page (standalone/site.py). These env
+# values apply only until it is saved there, for installs that predate the page.
+LABCONNECT_TENANT = os.getenv("LABCONNECT_TENANT") or "labconnect"
+LABCONNECT_FACILITY_ID = os.getenv("LABCONNECT_FACILITY_ID", "")
 LABCONNECT_FACILITY_NAME = os.getenv("LABCONNECT_FACILITY_NAME", "Laboratory")
-CARE_WEB_URL = os.environ["CARE_WEB_URL"]
+CARE_WEB_URL = os.getenv("CARE_WEB_URL", "")
 DATABASES = {"default": Env.db_url_config(os.environ["LABCONNECT_DATABASE_URL"])}
 if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
     raise ImproperlyConfigured("Lab Connect requires its own PostgreSQL database.")

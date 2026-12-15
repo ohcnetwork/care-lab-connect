@@ -1,0 +1,94 @@
+{% extends "standalone/console/base.html" %}
+{% load console_display %}
+{% block content %}
+<div class="stack setup">
+<header class="page-head">
+  <div class="row"><h1>Setup</h1>{% if configured %}<span class="badge">{{ values.facility_name }}</span>{% else %}<span class="badge warning">Not set up</span>{% endif %}</div>
+  {% if configured %}<a class="btn btn-secondary btn-small" href="{{ console_url }}">Open console</a>{% endif %}
+</header>
+{% if error %}<p class="alert danger" role="alert">{{ error }}</p>{% endif %}
+{% if values.source == "env" and configured %}<p class="alert" role="status">This installation uses the CARE settings from its env file. Finish the steps below to manage them here instead.</p>{% endif %}
+
+<section class="panel stack" aria-labelledby="care-heading">
+  <h2 id="care-heading">1. CARE deployment</h2>
+  {% if admin %}
+    <p>Signed in to <strong>{{ admin.api_url }}</strong> as <strong>{{ admin.username }}</strong>{% if admin.superuser %} (superuser){% endif %}. This sign-in is only used to create the service account and is not saved.</p>
+    <form method="post">{% csrf_token %}<button class="btn btn-secondary btn-small" name="action" value="forget">Use a different CARE or account</button></form>
+  {% else %}
+    {% if configured %}<p>Connected to <strong>{{ values.api_url }}</strong>. Sign in again only to change the deployment or facility.</p>{% endif %}
+    <p class="muted">Sign in with a CARE administrator. The first time on a CARE deployment this must be a superuser, so Lab Connect can create its “Lab Connect integration” role. The password is not saved.</p>
+    <form method="post" class="stack">{% csrf_token %}
+      <div class="row">
+        <label class="field">CARE API address<input name="api_url" value="{{ values.api_url }}" placeholder="https://care-api.example.org" required></label>
+        <label class="field">CARE staff website<input name="web_url" value="{{ values.web_url }}" placeholder="https://care.example.org" required></label>
+      </div>
+      <div class="row">
+        <label class="field">Admin username<input name="username" autocomplete="off" autocapitalize="none" required></label>
+        <label class="field">Admin password<input name="password" type="password" autocomplete="off" required></label>
+      </div>
+      <div><button class="btn" name="action" value="care-sign-in">Sign in to CARE</button></div>
+    </form>
+  {% endif %}
+</section>
+
+<section class="panel stack" aria-labelledby="facility-heading">
+  <h2 id="facility-heading">2. Facility</h2>
+  {% if configured %}<p>Current facility: <strong>{{ values.facility_name }}</strong> <small class="muted">{{ values.facility_id }}</small></p>{% endif %}
+  {% if admin %}
+    <form method="get" class="row"><label class="field">Search facilities<input name="q" value="{{ query }}" placeholder="Facility name"></label><button class="btn btn-secondary">Search</button></form>
+    {% if facilities %}
+    <form method="post" class="stack">{% csrf_token %}
+      <label class="field">Facility<select name="facility" required>{% for f in facilities %}<option value="{{ f.id }}"{% if f.id == values.facility_id %} selected{% endif %}>{{ f.name }}</option>{% endfor %}</select></label>
+      {% if configured %}
+      <label><input type="checkbox" name="confirm" value="reset"> If this is a different facility: revoke this installation's gateways and clear the order locations. Past results stay on record; gateways enrol again for the new facility.</label>
+      {% endif %}
+      <p class="muted">Lab Connect creates its own CARE service account (one for this installation, shared by all labs and machines), gives it the “Lab Connect integration” role at this facility and checks its permissions.</p>
+      <div><button class="btn" name="action" value="choose-facility">Use this facility</button></div>
+    </form>
+    {% else %}<p class="muted">No facilities found for this account{% if query %} matching “{{ query }}”{% endif %}.</p>{% endif %}
+  {% elif not configured %}<p class="muted">Sign in to CARE first.</p>{% endif %}
+</section>
+
+{% if row %}
+<section class="panel stack" aria-labelledby="locations-heading">
+  <h2 id="locations-heading">3. Order locations</h2>
+  <p class="muted">Lab Connect picks up lab orders placed at these locations.</p>
+  {% if location_error %}<p class="alert danger" role="alert">{{ location_error }}</p>
+  {% elif locations %}
+  <form method="post" class="stack">{% csrf_token %}
+    <fieldset class="stack"><legend class="sr-only">Order locations</legend>
+    {% for l in locations %}<label><input type="checkbox" name="locations" value="{{ l.id }}"{% if l.id in selected %} checked{% endif %}> {{ l.name }}</label>{% endfor %}
+    </fieldset>
+    <div><button class="btn" name="action" value="locations">Save locations</button></div>
+  </form>
+  {% else %}<p class="muted">This facility has no active locations in CARE.</p>{% endif %}
+</section>
+
+<section class="panel stack" aria-labelledby="account-heading">
+  <h2 id="account-heading">Service account</h2>
+  <dl class="facts">
+    <dt>Account</dt><dd>{{ row.username }}</dd>
+    <dt>Password changed</dt><dd>{{ row.password_changed_at|display_time }} ({{ password_age }} day{{ password_age|pluralize }} ago)</dd>
+    <dt>Last check</dt><dd>{% if row.checked_at %}{{ row.checked_at|display_time }}{% else %}Never{% endif %}{% if row.check_error %} · <span class="badge danger">{{ row.check_error }}</span>{% elif row.checked_at %} · <span class="badge success">OK</span>{% endif %}</dd>
+  </dl>
+  <form method="post" class="row">{% csrf_token %}
+    <button class="btn btn-secondary" name="action" value="check">Check connection</button>
+    <button class="btn btn-secondary" name="action" value="rotate">Change password</button>
+  </form>
+  <p class="muted">Changing the password sets a new random one in CARE and here at once; nothing else needs updating.</p>
+</section>
+{% endif %}
+
+{% if configured %}
+<section class="panel stack" aria-labelledby="health-heading">
+  <div class="panel-head"><h2 id="health-heading">Health</h2><a class="btn btn-secondary btn-small" href="{{ console_url }}?tab=facility-setup">Gateways and machines</a></div>
+  <p>{% if open_issues %}<span class="badge warning">{{ open_issues }} open issue{{ open_issues|pluralize }}</span> in the console worklist.{% else %}No open issues.{% endif %}</p>
+  {% if gateways %}<div class="table-wrap"><table><thead><tr><th scope="col">Gateway</th><th scope="col">Last contact</th><th scope="col">Access</th></tr></thead>
+  <tbody>{% for g in gateways %}<tr><th scope="row">{{ g.name }}</th><td>{{ g.last_seen|display_time }}</td><td><span class="badge">{% if g.revoked %}Revoked{% elif g.last_seen %}Enrolled{% else %}Awaiting enrolment{% endif %}</span></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="muted">No gateways yet. Issue an enrolment code under Gateways and machines, then run the installer on the lab PC.</p>{% endif %}
+  {% if devices %}<div class="table-wrap"><table><thead><tr><th scope="col">Machine</th><th scope="col">Profile</th><th scope="col">Gateway</th><th scope="col">Link</th><th scope="col">Last result</th></tr></thead>
+  <tbody>{% for d in devices %}<tr><th scope="row">{{ d.name }}</th><td>{{ d.profile }}</td><td>{{ d.gateway }}</td><td><span class="badge">{% if d.connected is True %}Connected{% elif d.connected is False %}Disconnected{% else %}No report{% endif %}</span></td><td>{% if d.last_result %}{{ d.last_result|display_time }}{% else %}None yet{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

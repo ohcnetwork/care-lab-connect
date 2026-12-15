@@ -3,13 +3,13 @@
 import os
 import threading
 import time
-from pathlib import Path
 from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 import requests
-from django.conf import settings
 from rest_framework.exceptions import APIException
+
+from . import site
 
 _SCAN_BLOCKED = object()
 
@@ -31,19 +31,11 @@ def _slug(value):
     return quote(str(value), safe="")
 
 
-def _config_ids(key):
-    raw = os.environ.get(key, "")
-    if path := os.environ.get(key + "_FILE"):
-        raw = Path(path).read_text().strip()
-    return [uuid_text(x.strip()) for x in raw.split(",") if x.strip()]
-
-
 def order_scope():
     try:
-        scope = [("location", value) for value in _config_ids("CARE_LOCATION_IDS")]
-        scope.extend(
-            ("encounter", value) for value in _config_ids("CARE_ENCOUNTER_IDS")
-        )
+        values = site.current()
+        scope = [("location", uuid_text(v)) for v in values["location_ids"]]
+        scope.extend(("encounter", uuid_text(v)) for v in values["encounter_ids"])
     except (OSError, ValueError):
         raise CareUnavailable(
             "Check the configured CARE order locations and encounters."
@@ -71,6 +63,31 @@ def _identity(item):
     return str(item.get("id", "")) if isinstance(item, dict) else ""
 
 
+def api_origin(value):
+    """The URL as a bare CARE origin, or "" when it is not one (HTTPS, or loopback HTTP)."""
+    try:
+        url = urlsplit((value or "").strip().rstrip("/"))
+    except ValueError:
+        return ""
+    if (
+        not url.hostname
+        or url.username
+        or url.password
+        or url.query
+        or url.fragment
+        or url.path not in {"", "/"}
+        or (
+            url.scheme != "https"
+            and not (
+                url.scheme == "http"
+                and url.hostname in {"localhost", "127.0.0.1", "::1"}
+            )
+        )
+    ):
+        return ""
+    return f"{url.scheme}://{url.netloc}"
+
+
 class Credentials:
     """Share token refresh across a process's request threads, keeping passwords off disk."""
 
@@ -83,33 +100,19 @@ class Credentials:
 
 class Care:
     def __init__(self, credentials=None):
-        self.base = os.environ["CARE_API_URL"].rstrip("/")
-        url = urlsplit(self.base)
-        if (
-            not url.hostname
-            or url.username
-            or url.password
-            or url.query
-            or url.fragment
-            or url.path not in {"", "/"}
-            or (
-                url.scheme != "https"
-                and not (
-                    url.scheme == "http"
-                    and url.hostname in {"localhost", "127.0.0.1", "::1"}
-                )
-            )
-        ):
+        values = site.current()
+        self.base = values["api_url"]
+        if not api_origin(self.base):
             raise ValueError(
-                "CARE_API_URL must be an HTTPS origin. Loopback HTTP is available for development."
+                "The CARE API URL must be an HTTPS origin. Loopback HTTP is available for development."
             )
-        self.facility = uuid_text(settings.LABCONNECT_FACILITY_ID)
+        self.facility = uuid_text(values["facility_id"])
         alias = os.environ.get("CARE_FACILITY_ID")
-        if alias and uuid_text(alias) != self.facility:
+        if values["source"] == "env" and alias and uuid_text(alias) != self.facility:
             raise CareUnavailable(
                 "The CARE connection does not match the configured facility."
             )
-        self.username = os.environ["CARE_SERVICE_USERNAME"]
+        self.username = values["username"]
         self.session = requests.Session()
         self.session.trust_env = False
         self.session.verify = os.environ.get("CARE_CA_BUNDLE") or True
@@ -147,10 +150,10 @@ class Care:
                 if response.status_code not in {400, 401, 403}:
                     raise CareUnavailable()
                 tokens.refresh = ""
-            if password_file := os.environ.get("CARE_SERVICE_PASSWORD_FILE"):
-                password = Path(password_file).read_text().rstrip("\r\n")
-            else:
-                password = os.environ["CARE_SERVICE_PASSWORD"]
+            try:
+                password = site.password()
+            except site.SecretUnreadable as exc:
+                raise CareUnavailable(str(exc)) from None
             response = self._send(
                 "POST",
                 "auth/login/",
@@ -410,15 +413,15 @@ _credentials: dict[tuple, Credentials] = {}
 
 
 def client():
-    signature = (uuid_text(settings.LABCONNECT_FACILITY_ID), os.getpid()) + tuple(
-        os.environ.get(k)
-        for k in (
-            "CARE_API_URL",
-            "CARE_FACILITY_ID",
-            "CARE_SERVICE_USERNAME",
-            "CARE_CA_BUNDLE",
-        )
-    )
+    # A saved setup change (new URL, facility, account or password) starts a fresh login.
+    values = site.current()
+    signature = (
+        values["facility_id"],
+        values["api_url"],
+        values["username"],
+        values["version"],
+        os.getpid(),
+    ) + tuple(os.environ.get(k) for k in ("CARE_FACILITY_ID", "CARE_CA_BUNDLE"))
     if getattr(_local, "signature", None) != signature:
         with _credentials_lock:
             credentials = _credentials.setdefault(signature, Credentials())

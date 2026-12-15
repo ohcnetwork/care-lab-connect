@@ -213,6 +213,23 @@ print(r.pk)
                 sql(
                     "UPDATE django_migrations SET app='sessions' WHERE app='updater_smoke'"
                 )
+                # A release that adds migrations is a planned upgrade: the operator runs
+                # them with the reviewed image first (docs/updates.md). Do the same so the
+                # patch, rollback and recovery paths below see no pending migration. The
+                # hold check above already loaded the release image.
+                stack.compose(
+                    "run",
+                    "--rm",
+                    "--no-deps",
+                    "--pull",
+                    "never",
+                    "-T",
+                    "migrate",
+                    "labconnect-server",
+                    "migrate",
+                    "--noinput",
+                    selector=f"{server.REPOSITORY}:{target_version}",
+                )
 
                 # The real replacement runs, then a synthetic readiness failure forces rollback.
                 bad_health = server.HEALTH_PROBE + (

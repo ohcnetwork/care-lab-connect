@@ -37,6 +37,8 @@ class ClinicalTransportTests(SimpleTestCase):
                 clear=True,
             )
         )
+        # No database here: these tests use the env-file connection.
+        self.enterContext(patch("standalone.site.saved", return_value=None))
 
     def test_native_jwt_refresh_shared_across_threads_without_relogin(self):
         cached = Credentials()

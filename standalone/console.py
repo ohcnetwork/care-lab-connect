@@ -24,7 +24,7 @@ from django.views.decorators.http import (
 )
 from rest_framework.exceptions import APIException
 
-from . import operators
+from . import operators, site
 
 SECTIONS = {
     "bench-overview": ("Bench overview", "console_overview"),
@@ -67,8 +67,19 @@ def _home():
     return reverse("console-facility", kwargs={"facility": operators.facility_uuid()})
 
 
+def _can_enter(user):
+    if operators.installer(user):
+        return True
+    return (
+        site.configured()
+        and operators.permissions(user, operators.facility_uuid())["read"]
+    )
+
+
 def _next_target(candidate):
-    """Only this installation's canonical facility page is a valid return target."""
+    """Only the setup page or this installation's facility page is a valid return target."""
+    if candidate == "/setup" or not site.configured():
+        return reverse("console-setup")
     fallback = _home()
     if (
         not candidate
@@ -176,6 +187,11 @@ class FacilityAPI:
 @never_cache
 @require_GET
 def home(request):
+    if not site.configured():
+        # Nothing to show until the field team picks the CARE facility.
+        if request.user.is_authenticated:
+            return HttpResponseRedirect(reverse("console-setup"))
+        return _login_redirect("/setup")
     suffix = request.GET.urlencode()
     dest = _home() + ("?" + suffix if suffix else "")
     if request.user.is_authenticated:
@@ -192,10 +208,7 @@ def home(request):
 def sign_in(request):
     data = request.POST if request.method == "POST" else request.GET
     target = _next_target(data.get("next", ""))
-    if (
-        request.method == "GET"
-        and operators.permissions(request.user, operators.facility_uuid())["read"]
-    ):
+    if request.method == "GET" and _can_enter(request.user):
         return HttpResponseRedirect(target)
     context = {"next": target, "title": "Sign in"}
     if request.method == "POST":
@@ -206,10 +219,7 @@ def sign_in(request):
             if username and password
             else None
         )
-        if (
-            user is not None
-            and operators.permissions(user, operators.facility_uuid())["read"]
-        ):
+        if user is not None and _can_enter(user):
             login(request, user)
             return _redirect_after_post(target)
         context.update(
@@ -280,12 +290,15 @@ def facility_page(request, facility):
             if key != "clinical-review" or grants["review"]
         ],
         "permissions": grants,
+        "setup_url": reverse("console-setup")
+        if operators.installer(request.user)
+        else "",
         "facility_id": str(facility),
-        "facility_name": settings.LABCONNECT_FACILITY_NAME,
+        "facility_name": site.current()["facility_name"],
         "tenant": operators.tenant(),
         "username": request.user.get_username(),
         "operator_id": str(operators.operator_identifier(request.user)),
-        "care_web_url": settings.CARE_WEB_URL.rstrip("/"),
+        "care_web_url": site.current()["web_url"],
         "auto_refresh": (
             tab == OVERVIEW
             and request.method == "GET"

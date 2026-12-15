@@ -26,4 +26,14 @@
   --info-bg: oklch(93% 0.034 272.788);
   --info-fg: oklch(35.9% 0.144 278.697);
   --radius: .625rem;
+  /* Component colours used by Care UI's button, badge and alert variants (Tailwind 4 palette). */
+  --primary-border: oklch(26.2% 0.051 172.552 / .9);
+  --stronger-border: oklch(70.8% 0 none);
+  --destructive: oklch(57.7% 0.245 27.325);
+  --success-border: oklch(62.7% 0.194 149.214 / .45);
+  --warning-border: oklch(70.5% 0.213 47.604 / .45);
+  --danger-border: oklch(63.7% 0.237 25.331 / .45);
+  --info-border: oklch(58.5% 0.233 277.117 / .45);
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / .05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1);
 }

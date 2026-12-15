@@ -15,7 +15,24 @@ flowchart LR
   U --> C
 ```
 
-## Provision CARE
+## Set up from the browser
+
+The env file holds only what the server needs to start: the database URL, `LABCONNECT_SECRET_KEY`, allowed hosts and trusted origins (and `CARE_CA_BUNDLE` for a private CA). Everything about CARE is set on the **Setup** page and saved in the Lab Connect database.
+
+1. Start the stack, then create a field-team account: `docker compose ... exec web labconnect-server labconnect_operator fieldteam --installer`. Installer accounts open Setup and have every console role. They work before a facility is chosen.
+2. Open Lab Connect in a browser and sign in. Until a facility is chosen, every page leads to Setup.
+3. **CARE deployment.** Enter the CARE API and staff website addresses and sign in with a CARE administrator. The first time on a CARE deployment use a superuser: Lab Connect creates a CARE role named “Lab Connect integration” holding exactly the grants in the table below. This sign-in is used once and is never saved.
+4. **Facility.** Pick the facility from the list. Lab Connect creates one CARE service account for the installation (shared by every lab and machine at the facility), adds it to the facility's root organization with that role, signs in as it and checks every grant. Its username and generated password are saved in the database.
+5. **Order locations.** Tick the locations whose lab orders Lab Connect should pick up.
+
+Later, the same page shows the connection check, gateway contact, machine links and open issues, and has **Change password**: it sets a new random password in CARE (`password_change/`) and in the database together. Choosing a different facility needs a tick to confirm: it revokes this installation's gateways and clears the order locations. Machines, results and the ledger stay on record; gateways enrol again for the new facility. The service account is reused unless the CARE deployment itself changes. [Setup page](../standalone/setup_page.py) · [CARE steps](../standalone/care_setup.py)
+
+Installs from before the Setup page keep working from their env file (`CARE_*`, `LABCONNECT_FACILITY_ID`) until Setup is completed once; after that the saved values win.
+
+## Provision CARE by hand
+
+Only needed when not using the Setup page.
+
 
 1. Have the CARE administrator create an active service account with a strong password and facility-organization membership covering the laboratory's orders. Check the actual facility organization for each order location and encounter. A user role grants access within those organizations.
 2. Give the account the grants in the table below. Keep catalog maintenance and clinical sign-off with the staff responsible for those tasks. [Synthetic provisioning](../tests/standalone_acceptance/seed.py)
