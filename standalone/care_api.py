@@ -1,6 +1,8 @@
 """The standalone bridge's only clinical transport: authenticated stock CARE HTTPS."""
 
+import logging
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -12,6 +14,18 @@ from django.conf import settings
 from rest_framework.exceptions import APIException
 
 _SCAN_BLOCKED = object()
+log = logging.getLogger(__name__)
+# NAT and Docker Desktop can drop an idle keep-alive socket without telling either end;
+# reusing one then hangs until the read timeout. Reconnect after this many idle seconds.
+IDLE_RECONNECT = 30
+LOGIN_RETRY = 60
+_UUID = re.compile(r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
+
+
+def _unavailable(reason, method, path, detail):
+    # IDs are masked so the log carries no order, patient or encounter identifiers.
+    log.warning("CARE %s %s: %s", method, _UUID.sub("{id}", path), reason)
+    return CareUnavailable(detail)
 
 
 class CareUnavailable(APIException):
@@ -115,8 +129,11 @@ class Care:
         self.session.verify = os.environ.get("CARE_CA_BUNDLE") or True
         self.credentials = credentials or Credentials()
         self.core = "facility/" + self.facility + "/"
+        self.last_used = 0.0
 
     def _send(self, method, path, **options):
+        if time.monotonic() - self.last_used > IDLE_RECONNECT:
+            self.session.close()  # drops pooled sockets; the session stays usable
         try:
             return self.session.request(
                 method,
@@ -125,16 +142,33 @@ class Care:
                 allow_redirects=False,
                 **options,
             )
-        except requests.RequestException:
-            raise CareUnavailable() from None
+        except requests.Timeout:
+            raise _unavailable(
+                "timed out",
+                method,
+                path,
+                "CARE did not answer within 4 seconds. Try again. If it keeps happening, check this PC's internet connection.",
+            ) from None
+        except requests.RequestException as error:
+            raise _unavailable(
+                type(error).__name__,
+                method,
+                path,
+                "Lab Connect could not reach CARE. Check this PC's internet connection.",
+            ) from None
+        finally:
+            self.last_used = time.monotonic()
 
     def _authenticate(self, rejected=None):
         tokens = self.credentials
         with tokens.lock:
             if tokens.access and tokens.access != rejected:
                 return tokens.access
-            if time.monotonic() < tokens.retry_after:
-                raise CareUnavailable()
+            if (wait := tokens.retry_after - time.monotonic()) > 0:
+                raise CareUnavailable(
+                    "CARE refused the service account's username or password. "
+                    f"Fix them in labconnect.env and restart Lab Connect. Next try in {wait:.0f} s."
+                )
             if tokens.refresh:
                 response = self._send(
                     "POST", "auth/token/refresh/", json={"refresh": tokens.refresh}
@@ -145,7 +179,12 @@ class Care:
                     tokens.refresh = data.get("refresh", tokens.refresh)
                     return tokens.access
                 if response.status_code not in {400, 401, 403}:
-                    raise CareUnavailable()
+                    raise _unavailable(
+                        f"HTTP {response.status_code}",
+                        "POST",
+                        "auth/token/refresh/",
+                        f"CARE could not renew the service account's sign-in (HTTP {response.status_code}). Try again.",
+                    )
                 tokens.refresh = ""
             if password_file := os.environ.get("CARE_SERVICE_PASSWORD_FILE"):
                 password = Path(password_file).read_text().rstrip("\r\n")
@@ -156,9 +195,22 @@ class Care:
                 "auth/login/",
                 json={"username": self.username, "password": password},
             )
+            if response.status_code in {400, 401, 403}:
+                # Only a rejected password waits, so a CARE hiccup is retried on the next click.
+                tokens.retry_after = time.monotonic() + LOGIN_RETRY
+                raise _unavailable(
+                    f"HTTP {response.status_code}",
+                    "POST",
+                    "auth/login/",
+                    "CARE refused the service account's username or password. Fix them in labconnect.env and restart Lab Connect.",
+                )
             if response.status_code != 200:
-                tokens.retry_after = time.monotonic() + 60
-                raise CareUnavailable()
+                raise _unavailable(
+                    f"HTTP {response.status_code}",
+                    "POST",
+                    "auth/login/",
+                    f"CARE could not sign in the service account (HTTP {response.status_code}). Try again.",
+                )
             data = self._tokens(response)
             if not data.get("refresh"):
                 raise CareUnavailable()
@@ -213,7 +265,15 @@ class Care:
         if not 200 <= response.status_code < 300:
             if clinical_write and 400 <= response.status_code < 500:
                 raise CareWriteRejected()
-            raise CareUnavailable()
+            status = response.status_code
+            raise _unavailable(
+                f"HTTP {status}",
+                method,
+                path,
+                f"CARE refused access (HTTP {status}). Check the service account's role in this facility."
+                if status in {401, 403}
+                else f"CARE answered HTTP {status}. Try again. If it keeps happening, check CARE.",
+            )
         try:
             return response.json() if response.content else None
         except ValueError:

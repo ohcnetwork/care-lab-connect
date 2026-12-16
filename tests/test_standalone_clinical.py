@@ -87,6 +87,75 @@ class ClinicalTransportTests(SimpleTestCase):
         )
         self.assertEqual(a._authenticate(rejected="A"), "B")
 
+    def test_idle_pooled_sockets_are_dropped_before_reuse(self):
+        care = Care()
+        care.credentials.access = "A"
+        with (
+            patch.object(care.session, "close") as close,
+            patch.object(care.session, "request", return_value=response(200, {})),
+        ):
+            care.request("GET", care.core + "object/")
+            care.request("GET", care.core + "object/")
+            self.assertEqual(
+                close.call_count, 1
+            )  # only the first call followed idle time
+            care.last_used -= 31
+            care.request("GET", care.core + "object/")
+            self.assertEqual(close.call_count, 2)
+
+    def test_login_hiccup_is_retried_on_the_next_click(self):
+        care = Care()
+        with patch.object(
+            care.session,
+            "request",
+            side_effect=[
+                response(503, {}),
+                response(200, {"access": "A", "refresh": "R"}),
+                response(200, {}),
+            ],
+        ):
+            with self.assertRaises(CareUnavailable) as failed:
+                care.request("GET", care.core + "object/")
+            self.assertIn("HTTP 503", str(failed.exception.detail))
+            care.request("GET", care.core + "object/")
+
+    def test_rejected_password_waits_and_says_so(self):
+        care = Care()
+        with patch.object(
+            care.session, "request", return_value=response(401, {})
+        ) as remote:
+            for _ in range(2):
+                with self.assertRaises(CareUnavailable) as failed:
+                    care.request("GET", care.core + "object/")
+        self.assertEqual(remote.call_count, 1)
+        self.assertIn("username or password", str(failed.exception.detail))
+        self.assertIn("Next try in", str(failed.exception.detail))
+
+    def test_failures_are_logged_with_reason_and_masked_ids(self):
+        care = Care()
+        care.credentials.access = "A"
+        order = str(uuid4())
+        path = care.core + "service_request/" + order + "/"
+        with (
+            patch.object(care.session, "request", return_value=response(403, {})),
+            self.assertLogs("standalone.care_api", "WARNING") as logs,
+            self.assertRaises(CareUnavailable) as failed,
+        ):
+            care.request("GET", path)
+        self.assertIn("HTTP 403", str(failed.exception.detail))
+        self.assertIn(
+            "GET facility/{id}/service_request/{id}/: HTTP 403", logs.output[0]
+        )
+        self.assertNotIn(order, logs.output[0])
+        with (
+            patch.object(care.session, "request", side_effect=requests.ReadTimeout()),
+            self.assertLogs("standalone.care_api", "WARNING") as logs,
+            self.assertRaises(CareUnavailable) as failed,
+        ):
+            care.request("GET", path)
+        self.assertIn("timed out", logs.output[0])
+        self.assertIn("4 seconds", str(failed.exception.detail))
+
     def test_binds_only_configured_facility_and_never_follows_redirect(self):
         care = Care()
         self.assertEqual(care.facility, FACILITY)
