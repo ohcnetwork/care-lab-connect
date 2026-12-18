@@ -527,6 +527,36 @@
         ],
         "type": "object"
       },
+      "OrderLocations": {
+        "additionalProperties": false,
+        "properties": {
+          "contract_version": {
+            "maximum": 1,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "encounters": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "locations": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "locations"
+        ],
+        "type": "object"
+      },
       "OutcomeInput": {
         "additionalProperties": false,
         "properties": {
@@ -7554,6 +7584,159 @@
         "x-operator-role": "manage"
       }
     },
+    "/api/labconnect/v1/facilities/{facility_id}/locations/": {
+      "get": {
+        "operationId": "lc-locations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "facility_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "machine",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "encounters": [],
+                  "locations": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000031",
+                      "name": "Haematology Lab",
+                      "selected": true
+                    }
+                  ],
+                  "warnings": []
+                },
+                "schema": {
+                  "properties": {
+                    "encounters": {
+                      "items": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "locations": {
+                      "items": {
+                        "properties": {
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "selected": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "selected"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "warnings": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "locations",
+                    "encounters",
+                    "warnings"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Current configuration or review."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid request."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Local session, facility grant or CSRF check failed."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Local session, facility grant or CSRF check failed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "No matching scoped resource."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No matching scoped resource."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "CARE could not confirm the current clinical state."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "CARE could not confirm the current clinical state."
+          }
+        },
+        "security": [
+          {
+            "OperatorSession": []
+          }
+        ],
+        "summary": "List this facility's CARE locations and the order locations this installation watches. With machine, warn about its activities whose orders go elsewhere.",
+        "tags": [
+          "Facility operations"
+        ],
+        "x-operator-role": "read"
+      }
+    },
     "/api/labconnect/v1/facilities/{facility_id}/mappings/": {
       "post": {
         "operationId": "lc-mappings",
@@ -7730,6 +7913,140 @@
           "Facility operations"
         ],
         "x-operator-role": "approve"
+      }
+    },
+    "/api/labconnect/v1/facilities/{facility_id}/order-locations/": {
+      "post": {
+        "operationId": "lc-order-locations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "facility_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "encounters": [],
+                "locations": [
+                  "00000000-0000-4000-8000-000000000031"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/OrderLocations"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "encounters": [],
+                  "locations": [
+                    "00000000-0000-4000-8000-000000000031"
+                  ]
+                },
+                "schema": {
+                  "properties": {
+                    "encounters": {
+                      "items": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "locations": {
+                      "items": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "locations",
+                    "encounters"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Current configuration or review."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid request."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Local session, facility grant or CSRF check failed."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Local session, facility grant or CSRF check failed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "No matching scoped resource."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No matching scoped resource."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "CARE could not confirm the current clinical state."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "CARE could not confirm the current clinical state."
+          }
+        },
+        "security": [
+          {
+            "CsrfCookie": [],
+            "CsrfHeader": [],
+            "OperatorSession": []
+          }
+        ],
+        "summary": "Save the CARE order locations and encounters this installation watches. Replaces the env file values.",
+        "tags": [
+          "Facility operations"
+        ],
+        "x-operator-role": "manage"
       }
     },
     "/api/labconnect/v1/facilities/{facility_id}/profiles/{profile}/pause/": {

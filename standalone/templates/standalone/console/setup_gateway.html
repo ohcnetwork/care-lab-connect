@@ -2,6 +2,16 @@
 <p>Results reach Lab Connect through a small program on the lab PC, called the gateway. The lab PC setup program connects it for you. Each lab PC is connected once, and every analyzer plugged into it uses that connection.</p>
 {% if available_gateways %}
   <ul class="stack plain">{% for g in available_gateways %}<li><strong>{{ g.name }}</strong> · {% if g.online %}<span class="badge success">Connected</span>{% elif g.last_seen %}<span class="badge warning">Not responding</span> <span class="muted">last heard from {{ g.last_seen|display_time }}. Check the lab PC is on and its gateway service is running.</span>{% else %}<span class="badge warning">Waiting for the lab PC to connect</span>{% endif %}</li>{% endfor %}</ul>
+  {% if order_locations %}<form method="post" class="stack" aria-label="Order locations">{% csrf_token %}{% if machine %}<input type="hidden" name="machine" value="{{ machine.id }}">{% endif %}
+    <fieldset class="stack"><legend>Order locations</legend>
+      <p class="muted">Lab Connect picks up CARE lab orders sent to these locations. Choose this lab’s locations, for example Haematology Lab.</p>
+      {% for loc in order_locations.locations %}<label><input type="checkbox" name="location" value="{{ loc.id }}"{% if loc.selected %} checked{% endif %}> {{ loc.name }}</label>
+      {% empty %}<p class="muted">The CARE service account can’t see any locations at this facility.</p>{% endfor %}
+      <div class="field"><label for="f-encounters">Encounter IDs (optional)</label><input id="f-encounters" name="encounters" value="{{ order_locations.encounters|join:", " }}" aria-describedby="f-encounters-hint"><small class="muted" id="f-encounters-hint">Comma-separated. Only needed when orders are tied to specific encounters.</small></div>
+    </fieldset>
+    <div><button class="btn btn-secondary" name="action" value="order-locations">Save order locations</button></div>
+  </form>
+  {% elif order_locations_unavailable %}<p class="alert warning">Couldn’t load the CARE order locations. Check the CARE connection, then reload this page.</p>{% endif %}
   <div><a class="btn" href="{{ next_url }}">Continue</a></div>
 {% else %}
   <p class="alert">No lab PC is connected yet. Finish the lab PC setup, then reload this page.</p>

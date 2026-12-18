@@ -29,6 +29,7 @@ from labconnect import inputs
 from labconnect.protocol import ProtocolError, deidentified_copy, get_profile
 
 from . import activity_config, services
+from .care_api import scope_ids, uuid_text
 from .models import (
     Assignment,
     Attempt,
@@ -36,6 +37,7 @@ from .models import (
     Gateway,
     Issue,
     Mapping,
+    OrderScope,
     ProfileHold,
     Receipt,
     care_specimens,
@@ -336,6 +338,79 @@ def commissioning_view(device):
         for a in preview["analytes"]
     ]
     return preview
+
+
+def order_locations(facility, device=None):
+    from .clinical import scoped
+
+    try:
+        selected, encounters = scope_ids()
+    except (OSError, ValueError):
+        # A broken env value: show nothing ticked so the operator can save a fix.
+        selected, encounters = [], []
+    activities = activity_config.bound_summary(device) if device else []
+    if device and not (selected and activities):
+        return {"warnings": []}
+    care = scoped(facility)
+    names = {uuid_text(row["id"]): row["name"] for row in care.locations()}
+    warnings = []
+    if device:
+        watched = ", ".join(names.get(i, "an inactive location") for i in selected)
+        for activity in activities:
+            panel = care.panel_by_slug(activity["slug"]) or {}
+            targets = {
+                uuid_text(row["id"]): row.get("name", "")
+                for row in panel.get("locations") or []
+            }
+            if targets and not targets.keys() & set(selected):
+                warnings.append(
+                    f"Orders for {activity['title']} go to "
+                    f"{', '.join(sorted(targets.values()))}; this Lab Connect watches "
+                    f"{watched}. Results for these orders won’t be picked up."
+                )
+    return {
+        "locations": [
+            {"id": key, "name": name, "selected": key in selected}
+            for key, name in sorted(names.items(), key=lambda r: r[1].casefold())
+        ],
+        "encounters": encounters,
+        "warnings": warnings,
+    }
+
+
+def save_order_locations(facility, request):
+    from .clinical import scoped
+
+    data = validated(inputs.OrderLocations, request)
+    locations = sorted({str(x) for x in data["locations"]})
+    encounters = sorted({str(x) for x in data["encounters"]})
+    if not locations and not encounters:
+        raise ValidationError("Choose at least one order location.")
+    known = {uuid_text(row["id"]) for row in scoped(facility).locations()}
+    if not known.issuperset(locations):
+        raise ValidationError("Choose order locations from this CARE facility.")
+    gates = Gateway.objects.filter(tenant=tenant(), facility_id=facility, revoked=False)
+    if not gates:
+        raise ValidationError("Connect a lab PC before choosing order locations.")
+    scope, _ = OrderScope.objects.update_or_create(
+        tenant=tenant(),
+        facility_id=facility,
+        defaults={
+            "locations": locations,
+            "encounters": encounters,
+            "changed_by": request.user,
+        },
+    )
+    for gate in gates:
+        services.audit(
+            gate,
+            "order_locations_changed",
+            scope.id,
+            actor=request.user,
+            locations=locations,
+            encounters=encounters,
+        )
+    return {"locations": locations, "encounters": encounters}
 
 
 def dashboard(request, facility):
@@ -908,6 +983,8 @@ ACCESS = {
     "refresh": "review",
     "raw": "approve",
     "test-copy": "review",
+    "locations": "read",
+    "order-locations": "manage",
 }
 
 
@@ -919,7 +996,9 @@ def operator(request, facility_id, action, pk=None, profile=None):
     from rest_framework.exceptions import MethodNotAllowed
 
     if request.method != (
-        "GET" if action in {"dashboard", "raw", "definitions", "activities"} else "POST"
+        "GET"
+        if action in {"dashboard", "raw", "definitions", "activities", "locations"}
+        else "POST"
     ):
         raise MethodNotAllowed(request.method)
     facility = operator_scope(request, facility_id, ACCESS[action])
@@ -960,6 +1039,12 @@ def operator(request, facility_id, action, pk=None, profile=None):
         )
     if action == "dashboard":
         return Response(dashboard(request, facility))
+    if action == "locations":
+        machine = request.query_params.get("machine")
+        device = scoped_device(facility, machine) if machine else None
+        return Response(order_locations(facility, device))
+    if action == "order-locations":
+        return Response(save_order_locations(facility, request))
     if action == "profile-pause":
         data = validated(inputs.PauseInput, request)
         try:

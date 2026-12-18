@@ -298,5 +298,10 @@ class Resolution(Reason):
     )
 
 
+class OrderLocations(Input):
+    locations = s.ListField(child=s.UUIDField(), max_length=200)
+    encounters = s.ListField(child=s.UUIDField(), max_length=50, default=list)
+
+
 class Empty(Input):
     pass

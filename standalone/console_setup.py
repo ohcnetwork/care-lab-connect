@@ -426,6 +426,15 @@ def _facility_page(dashboard, api, params, catalog=True, step=None):
         "available_gateways": gateways,
         "next_url": api.url(**where, step=step + 1) if step < len(STEPS) else "",
     }
+    try:
+        if step == 1 and gateways and dashboard["permissions"]["manage"]:
+            context["order_locations"] = api("lc-locations")
+        elif step in {3, 5} and machine:
+            context["location_warnings"] = api(
+                "lc-locations", query={"machine": machine["id"]}
+            )["warnings"]
+    except ConsoleError:
+        context["order_locations_unavailable"] = step == 1
     if not machine:
         profile = _profile(params.get("profile") or PROFILE_IDS[0])
         caps = profile["capabilities"]
@@ -549,6 +558,21 @@ def _facility_action(request, dashboard, api):
         if action_name == "rotate":
             return {"issued": result}
         return api.redirect("Lab PC disconnected.")
+    if op == "order-locations":
+        api(
+            "lc-order-locations",
+            method="POST",
+            data={
+                "locations": post.getlist("location"),
+                "encounters": [
+                    x.strip()
+                    for x in post.get("encounters", "").split(",")
+                    if x.strip()
+                ],
+            },
+        )
+        where = {"machine": post["machine"]} if post.get("machine") else {"add": 1}
+        return api.redirect("Order locations saved.", **where, step=1)
     if op == "bind":
         profile = _profile(post.get("profile"))
         mode = post.get("mode", "")

@@ -14,6 +14,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase, APITransactionTestCase
 
+from standalone.care_api import order_scope
 from standalone.clinical_models import TubeLink
 from standalone.clinical_results import process_receipt
 from standalone.models import ActivityBinding, Audit, Device, Gateway, Mapping, Receipt
@@ -477,3 +478,93 @@ class TestCopyTests(SetupActivities, APITransactionTestCase):
         self.assertEqual(self.send("TS-1").status_code, 400)
         self.assertEqual(Receipt.objects.count(), 1)
         self.remote.add_observation.assert_not_called()
+
+
+@override_settings(
+    LABCONNECT_TENANT="configuration", LABCONNECT_FACILITY_ID=ACTIVITY_FACILITY
+)
+class OrderLocationTests(SetupActivities, APITestCase):
+    def setUp(self):
+        super().setUp()
+        self.actor.groups.add(
+            Group.objects.get_or_create(name=role_names()["manage"])[0]
+        )
+        self.haem, self.biochem = str(uuid4()), str(uuid4())
+        self.remote.locations.return_value = [
+            {"id": self.haem, "name": "Haematology Lab"},
+            {"id": self.biochem, "name": "Biochemistry Lab"},
+        ]
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                {
+                    "CARE_LOCATION_IDS": self.haem,
+                    "CARE_ENCOUNTER_IDS": "",
+                    "CARE_LOCATION_IDS_FILE": "",
+                    "CARE_ENCOUNTER_IDS_FILE": "",
+                },
+            )
+        )
+        self.browser = Client(enforce_csrf_checks=True)
+        self.browser.force_login(self.actor)
+        self.base = f"/facilities/{ACTIVITY_FACILITY}?tab=facility-setup&machine={self.device.pk}"
+
+    def save(self, *locations, encounters=""):
+        self.browser.get(self.base + "&step=1")
+        return self.browser.post(
+            self.base + "&step=1",
+            {
+                "action": "order-locations",
+                "machine": str(self.device.pk),
+                "location": locations,
+                "encounters": encounters,
+                "csrfmiddlewaretoken": self.browser.cookies[
+                    settings.CSRF_COOKIE_NAME
+                ].value,
+            },
+        )
+
+    def test_saved_locations_override_env_fallback(self):
+        self.assertEqual(order_scope(), [("location", self.haem)])
+        page = self.browser.get(self.base + "&step=1")
+        self.assertContains(page, "Biochemistry Lab")
+        self.assertEqual(
+            [
+                (loc["name"], loc["selected"])
+                for loc in page.context["order_locations"]["locations"]
+            ],
+            [("Biochemistry Lab", False), ("Haematology Lab", True)],
+        )
+        self.assertEqual(self.save(str(uuid4())).status_code, 400)
+        encounter = str(uuid4())
+        self.assertEqual(self.save(self.biochem, encounters=encounter).status_code, 303)
+        self.assertEqual(
+            order_scope(), [("location", self.biochem), ("encounter", encounter)]
+        )
+        audit = Audit.objects.get(action="order_locations_changed")
+        self.assertEqual(audit.details["locations"], [self.biochem])
+
+    def test_mismatch_warning_appears_and_clears(self):
+        self.panel["title"] = "LFT"
+        self.panel["locations"] = [{"id": self.biochem, "name": "Biochemistry Lab"}]
+        ActivityBinding.objects.create(
+            device=self.device,
+            activity_id=self.panel["id"],
+            slug="cbc",
+            title="LFT",
+            fingerprint="f" * 64,
+            assays={},
+            revision=0,
+            approved_by=self.actor,
+        )
+        warning = (
+            "Orders for LFT go to Biochemistry Lab; this Lab Connect watches "
+            "Haematology Lab."
+        )
+        for step in (3, 5):
+            self.assertContains(self.browser.get(self.base + f"&step={step}"), warning)
+        self.assertEqual(self.save(self.haem, self.biochem).status_code, 303)
+        for step in (3, 5):
+            self.assertNotContains(
+                self.browser.get(self.base + f"&step={step}"), "Orders for LFT"
+            )

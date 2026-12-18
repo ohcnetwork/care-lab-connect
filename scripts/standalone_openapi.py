@@ -408,6 +408,42 @@ def activity_paths():
             {"activity_revision": 1, "activities": [activity]},
         ),
         (
+            "locations/",
+            "get",
+            "lc-locations",
+            "List this facility's CARE locations and the order locations this installation "
+            "watches. With machine, warn about its activities whose orders go elsewhere.",
+            None,
+            None,
+            obj(
+                {
+                    "locations": array(
+                        obj({"id": UUID_FIELD, "name": STRING, "selected": BOOL})
+                    ),
+                    "encounters": array(UUID_FIELD),
+                    "warnings": array(STRING),
+                }
+            ),
+            {
+                "locations": [
+                    {"id": UUID, "name": "Haematology Lab", "selected": True}
+                ],
+                "encounters": [],
+                "warnings": [],
+            },
+        ),
+        (
+            "order-locations/",
+            "post",
+            "lc-order-locations",
+            "Save the CARE order locations and encounters this installation watches. "
+            "Replaces the env file values.",
+            "OrderLocations",
+            {"locations": [UUID], "encounters": []},
+            obj({"locations": array(UUID_FIELD), "encounters": array(UUID_FIELD)}),
+            {"locations": [UUID], "encounters": []},
+        ),
+        (
             "devices/{pk}/connection/",
             "post",
             "lc-connection",
@@ -488,8 +524,14 @@ def activity_paths():
                 },
             }
         else:
+            query = "machine" if op_id == "lc-locations" else "title"
             params.append(
-                {"in": "query", "name": "title", "required": False, "schema": STRING}
+                {
+                    "in": "query",
+                    "name": query,
+                    "required": False,
+                    "schema": UUID_FIELD if query == "machine" else STRING,
+                }
             )
         if input_name == "SelectionInput":
             responses["200"]["description"] = (
@@ -659,7 +701,8 @@ def build():
             action = pattern.default_args["action"]
             allowed = {
                 "get"
-                if action in {"dashboard", "raw", "definitions", "activities"}
+                if action
+                in {"dashboard", "raw", "definitions", "activities", "locations"}
                 else "post"
             }
         elif hasattr(pattern.callback, "cls"):

@@ -15,6 +15,8 @@ for action in [
     "refresh",
     "definitions",
     "activities",
+    "locations",
+    "order-locations",
 ]:
     urlpatterns.append(
         path(

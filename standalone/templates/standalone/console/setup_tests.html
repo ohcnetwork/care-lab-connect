@@ -1,3 +1,4 @@
+{% for w in location_warnings %}<p class="alert warning">{{ w }}</p>{% endfor %}
 <p>Choose the CARE tests this analyzer runs, then check that each one is matched to the right analyzer test and unit. Results only reach CARE for tests matched here.</p>
 {% if revoked %}<div class="alert"><strong>Lab PC connection revoked</strong><p>This analyzer’s lab PC is no longer authorized.{% if machine.activities %} Remove its saved tests before connecting it to a new lab PC.{% else %} Reconnect the lab PC in Settings.{% endif %}</p></div>{% endif %}
 {% if not permissions.approve %}<p class="muted">Changing tests requires an operator with approval permission.</p>

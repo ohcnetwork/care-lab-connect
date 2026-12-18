@@ -111,6 +111,23 @@ class SpecimenAlias(Record):
         ]
 
 
+class OrderScope(Record):
+    """The CARE order locations and encounters this Lab Connect watches for orders."""
+
+    tenant = models.CharField(max_length=160)
+    facility_id = models.UUIDField()
+    locations = models.JSONField(default=list)
+    encounters = models.JSONField(default=list)
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "facility_id"], name="ls_order_scope"
+            )
+        ]
+
+
 def care_specimens(device):
     """Profile specimen -> this facility's CARE specimen code (identity when unmapped)."""
     return dict(

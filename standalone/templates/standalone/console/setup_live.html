@@ -1,3 +1,4 @@
+{% for w in location_warnings %}<p class="alert warning">{{ w }}</p>{% endfor %}
 {% if machine.status != "draft" %}
   <p class="alert success" role="status">{{ machine.name }} is live. Its results go to CARE automatically.</p>
 {% elif not machine.commissioning.connection_ok %}

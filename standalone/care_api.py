@@ -53,12 +53,24 @@ def _config_ids(key):
     return [uuid_text(x.strip()) for x in raw.split(",") if x.strip()]
 
 
+def scope_ids():
+    """Saved order locations and encounters; the env values until an operator saves."""
+    from .models import OrderScope
+    from .operators import tenant
+
+    stored = OrderScope.objects.filter(
+        tenant=tenant(), facility_id=uuid_text(settings.LABCONNECT_FACILITY_ID)
+    ).first()
+    if stored:
+        return stored.locations, stored.encounters
+    return _config_ids("CARE_LOCATION_IDS"), _config_ids("CARE_ENCOUNTER_IDS")
+
+
 def order_scope():
     try:
-        scope = [("location", value) for value in _config_ids("CARE_LOCATION_IDS")]
-        scope.extend(
-            ("encounter", value) for value in _config_ids("CARE_ENCOUNTER_IDS")
-        )
+        locations, encounters = scope_ids()
+        scope = [("location", value) for value in locations]
+        scope.extend(("encounter", value) for value in encounters)
     except (OSError, ValueError):
         raise CareUnavailable(
             "Check the configured CARE order locations and encounters."
@@ -374,6 +386,9 @@ class Care:
                     ):
                         ids.add(uuid_text(order["id"]))
         return ids
+
+    def locations(self):
+        return list(self.pages(self.core + "location/", status="active"))
 
     def activities(self, title=""):
         filters = {
