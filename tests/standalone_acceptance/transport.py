@@ -2,7 +2,6 @@
 
 import http.client
 import json
-import os
 import socket
 import ssl
 import subprocess
@@ -10,7 +9,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import SplitResult, urlsplit
 
-from tests.acceptance.client import ROOT
+from tests.standalone_acceptance.client import ROOT
 
 
 class RelayServer(ThreadingHTTPServer):
@@ -76,7 +75,7 @@ class RelayHandler(BaseHTTPRequestHandler):
 
 
 class Relay:
-    def __init__(self, directory, backend_url=None):
+    def __init__(self, directory, backend_url):
         self.cert = directory / "ca.pem"
         key = directory / "key.pem"
         subprocess.run(
@@ -108,7 +107,7 @@ class Relay:
         tls.load_cert_chain(self.cert, key)
         self.server = RelayServer(("127.0.0.1", 0), RelayHandler)
         self.server.socket = tls.wrap_socket(self.server.socket, server_side=True)
-        self.server.backend = urlsplit(backend_url or os.environ["CARE_URL"])
+        self.server.backend = urlsplit(backend_url)
         self.online = self.server.online = threading.Event()
         self.online.set()
         self.server.before_confirm = threading.Event()
@@ -174,3 +173,13 @@ class Agent:
 def free_port():
     with socket.create_server(("127.0.0.1", 0)) as server:
         return server.getsockname()[1]
+
+
+def listener_ready(port, agent):
+    if agent.process.poll() is not None:
+        raise RuntimeError(f"edge exited with status {agent.process.returncode}")
+    try:
+        with socket.create_connection(("127.0.0.1", port), 0.3):
+            return True
+    except OSError:
+        return False

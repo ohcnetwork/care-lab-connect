@@ -9,8 +9,8 @@ from uuid import uuid4
 
 from playwright.sync_api import expect
 
-from tests.acceptance.transport import Agent, Relay
 from tests.standalone_acceptance.client import Operator, load
+from tests.standalone_acceptance.transport import Agent, Relay
 
 
 def machine_setup(page, seed, shot):

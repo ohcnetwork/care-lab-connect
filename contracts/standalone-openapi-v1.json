@@ -1,5 +1,72 @@
 {
   "components": {
+    "responses": {
+      "400": {
+        "content": {
+          "application/json": {
+            "example": {
+              "detail": "Invalid request."
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "Invalid request."
+      },
+      "403": {
+        "content": {
+          "application/json": {
+            "example": {
+              "detail": "Session, gateway credential, facility grant or CSRF check failed."
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "Session, gateway credential, facility grant or CSRF check failed."
+      },
+      "404": {
+        "content": {
+          "application/json": {
+            "example": {
+              "detail": "No matching scoped resource."
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "No matching scoped resource."
+      },
+      "409": {
+        "content": {
+          "application/json": {
+            "example": {
+              "detail": "Conflicting evidence or outdated assignment."
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "Conflicting evidence or outdated assignment."
+      },
+      "503": {
+        "content": {
+          "application/json": {
+            "example": {
+              "detail": "CARE could not confirm the current clinical state."
+            },
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "CARE could not confirm the current clinical state."
+      }
+    },
     "schemas": {
       "ActivateInput": {
         "additionalProperties": false,
@@ -1308,96 +1375,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -1465,109 +1452,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -1639,96 +1536,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [],
@@ -1805,109 +1622,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -1972,96 +1699,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -2142,109 +1789,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -2313,96 +1870,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -2478,96 +1955,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -2658,56 +2055,16 @@
             "description": "Current configuration or review."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -2787,109 +2144,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -2969,109 +2236,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -3136,109 +2313,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -3313,109 +2400,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -3518,109 +2515,19 @@
             "description": "Current evidence and comparison with original CARE values."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -3691,109 +2598,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -3882,56 +2699,16 @@
             "description": "Facility catalog results."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -4007,56 +2784,16 @@
             "description": "Facility catalog results."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -4129,56 +2866,16 @@
             "description": "Facility catalog results."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -4303,109 +3000,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -4470,109 +3077,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -4679,56 +3196,16 @@
             "description": "Facility catalog results."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -4839,56 +3316,16 @@
             "description": "Facility catalog results."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -4967,43 +3404,13 @@
             "description": "Counts of the sample's held results now posted and still held."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
             "content": {
@@ -5019,17 +3426,7 @@
             "description": "Nothing is held, the analyzer is not posting, or a retry is running."
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -5094,109 +3491,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -5275,109 +3582,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -5556,96 +3773,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -5783,56 +3920,16 @@
             "description": "Facility catalog results."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -5956,96 +4053,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -6168,96 +4185,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -6387,30 +4324,10 @@
             "description": "Invalid request or unresolved blockers. A reviewed selection with an activity already owned by another machine cannot be approved."
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
             "content": {
@@ -6426,17 +4343,7 @@
             "description": "The device revision, catalogue, activity ownership or machine approvals changed. Review a fresh preview."
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -6748,43 +4655,13 @@
             "description": "Review the selection and its blockers. An activity owned by another machine in this facility, including a paused machine, is a blocker."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
             "content": {
@@ -6800,17 +4677,7 @@
             "description": "A required CARE observation changed or is unavailable. Refresh the activity."
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -6926,96 +4793,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -7138,56 +4925,16 @@
             "description": "Current configuration or review."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -7272,56 +5019,16 @@
             "description": "Current configuration or review."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -7444,96 +5151,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -7607,96 +5234,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -7770,96 +5317,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -7930,96 +5397,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -8100,73 +5487,13 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
             "content": {
@@ -8285,56 +5612,16 @@
             "description": "Current configuration or review."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -8408,109 +5695,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -8595,56 +5792,16 @@
             "description": "Current configuration or review."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -8720,96 +5877,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -8882,96 +5959,16 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           }
         },
         "security": [
@@ -9051,56 +6048,16 @@
             "description": "Current configuration or review."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid request."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Local session, facility grant or CSRF check failed."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Local session, facility grant or CSRF check failed."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -9162,109 +6119,19 @@
             "description": "Operation completed."
           },
           "400": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Invalid request or profile."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Invalid request or profile."
+            "$ref": "#/components/responses/400"
           },
           "403": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Permission denied."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Permission denied."
+            "$ref": "#/components/responses/403"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "No matching scoped resource."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "No matching scoped resource."
+            "$ref": "#/components/responses/404"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Conflicting evidence or outdated assignment."
-                },
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object"
-                    },
-                    {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Conflicting evidence or outdated assignment."
+            "$ref": "#/components/responses/409"
           },
           "503": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "CARE could not confirm the current clinical state."
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "CARE could not confirm the current clinical state."
+            "$ref": "#/components/responses/503"
           }
         },
         "security": [

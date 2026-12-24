@@ -7,7 +7,6 @@ export CARE_FE_SRC="${LC_UPSTREAM:-$LC_ROOT/../upstream}/care_fe"
 export LC_STOCK_CARE_URL=http://127.0.0.1:9000
 export CARE_WEB_URL=http://localhost:3001
 export LABCONNECT_URL=http://127.0.0.1:3000
-export LC_STANDALONE_URL="$LABCONNECT_URL"
 export LABCONNECT_TENANT=labconnect-standalone-demo
 export LABCONNECT_DEMO=true
 umask 077

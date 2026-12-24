@@ -8,8 +8,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from tests.acceptance.client import private_json
-from tests.standalone_acceptance.client import STATE, loopback
+from tests.standalone_acceptance.client import STATE, loopback, private_json
 
 ARM = STATE / "test-care-fault.json"
 FIRED = STATE / "test-care-fault-result.json"

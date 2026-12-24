@@ -7,9 +7,9 @@ from datetime import UTC, datetime
 import django
 
 from simulators.reference import CBC, CHEM, cbc_result, receive_push
-from tests.acceptance.run import check, wait
-from tests.acceptance.seed import order
 from tests.standalone_acceptance.authority import worker
+from tests.standalone_acceptance.client import check, wait
+from tests.standalone_acceptance.seed import order
 
 
 def verify_configured_workflow(bench):

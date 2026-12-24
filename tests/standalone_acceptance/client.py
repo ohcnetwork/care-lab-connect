@@ -3,13 +3,13 @@
 import json
 import os
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
 
-from tests.acceptance.client import ROOT
-
+ROOT = Path(__file__).resolve().parents[2]
 STATE = Path(os.environ.get("LC_STATE", ROOT / ".standalone-demo"))
 
 
@@ -25,6 +25,30 @@ def loopback(name, default):
 
 def load(name):
     return json.loads((STATE / name).read_text())
+
+
+def check(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def wait(check, description, timeout=35):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if result := check():
+            return result
+        time.sleep(0.15)
+    raise TimeoutError(description)
+
+
+def private_json(path, data):
+    path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as stream:
+        json.dump(data, stream, indent=2, sort_keys=True)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(stream.name, path)
 
 
 def private_text(path: Path, content: str):

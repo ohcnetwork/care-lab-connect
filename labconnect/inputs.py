@@ -221,12 +221,9 @@ class BenchEvidence(s.Serializer):
         from django.utils import timezone
 
         profile, directions = self.context["profile"], self.context["directions"]
-        approver_id = self.context.get("approver_id")
-        if approver_id is None:
-            approver_id = self.context["actor"].external_id
         if (
             evidence["date"] > timezone.localdate()
-            or evidence["approver"] != approver_id
+            or evidence["approver"] != self.context["approver_id"]
         ):
             raise s.ValidationError(
                 "The authenticated approver must attest to a completed sign-off."
