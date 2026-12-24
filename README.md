@@ -38,6 +38,6 @@ The synthetic lab starts two independent applications. Lab Connect opens at `htt
 | Interface definitions and model-specific evidence | [Standalone OpenAPI](contracts/standalone-openapi-v1.json) · [Profiles](profiles) · [Independent simulators](simulators) |
 | Production containers and synthetic acceptance | [Deployment](deploy/standalone) · [Live tests](tests/standalone_acceptance) |
 
-[Watch the Django console walkthrough (35 seconds)](evidence/django-console-walkthrough.mp4) · [Verification](docs/verification.md) · [API contract](docs/standalone-contract.md) · [Profile author guide](docs/profiles.md) · [Physical qualification form](docs/bench-signoff.md)
+[Watch the Django console walkthrough (35 seconds)](evidence/django-console-walkthrough.mp4) · [Verification](docs/verification.md) · [API contract](docs/standalone-contract.md) · [Profile author guide](docs/profiles.md) · [Physical qualification form](docs/bench-signoff.md) · [Field setup guide](docs/field-setup-guide.md) ([PDF](docs/field-setup-guide.pdf))
 
 Production server and gateway operators can enable daily stable patch updates. [Automatic patch updates](docs/updates.md)
