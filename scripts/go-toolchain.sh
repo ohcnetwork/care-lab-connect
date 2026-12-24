@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
-if [[ -z "${LC_STATE:-}" ]]; then source deploy/env.sh; fi
 if [[ "$(go version 2>/dev/null || true)" == 'go version go1.25.5 linux/amd64' ]]; then exit 0; fi
 [[ "$(uname -sm)" == 'Linux x86_64' ]]
 archive="$LC_STATE/go1.25.5.linux-amd64.tar.gz"

@@ -75,6 +75,24 @@ The gateway sends JSON POST requests to `/api/labconnect/v1/edge/` with `X-LabCo
 
 The reference HL7 lookup has a four-second gateway HTTP budget. A CARE outage or invalid response within that budget yields an empty native `AE` reply. During an outage the gateway can continue capturing inbound result bytes in its local queue. The server stores raw bytes in its own database. Authorized operators can retrieve them through the audited `receipts/{pk}/raw/` endpoint. `GET /health/` reports web-process liveness and exposes no facility or patient records. [Gateway implementation](../agent/hl7.go) · [Delivery rules](../labconnect/ledger.py)
 
+Lab Connect records how far each worklist delivery got:
+
+| Stored state | Evidence |
+| --- | --- |
+| `available` | Eligible current CARE order and collected specimen |
+| `claimed` | Push envelope staged under a 30-second first-send lease |
+| `transmitting` | Server authorized one transmission and recorded its exact bytes |
+| `sent` | Gateway completed the worklist response write |
+| `acknowledged` | Positive application ACK with the native order and version identifier |
+| `unknown` | An authorized send has no definitive outcome |
+| `rejected` | Correlated negative instrument response |
+| `canceled` | Authority withdrawn before possible presentation |
+| `reconciliation` | Authority changed after possible presentation |
+| `reconciled` | Authorized reviewer recorded the physical outcome and reason |
+| `completed` | Clinical reconciliation linked the ordered results |
+
+A push claim that times out before `confirm/` can be leased again. A confirmed send cannot be reclaimed, and the gateway never repeats it automatically. A reviewer may authorize a repeat after reconciling or completing the previous run. The repeat gets a new work identity linked to the prior one.
+
 ## Connection to stock CARE
 
 Configure the namespace and facility, the CARE API and web origins, and a dedicated non-superuser CARE service identity. Use a trusted TLS certificate or supply a CA bundle. The connector uses `CARE_SERVICE_USERNAME` and a mounted `CARE_SERVICE_PASSWORD_FILE` or deployment-provided `CARE_SERVICE_PASSWORD`. It exchanges these with stock `POST /api/v1/auth/login/` and refreshes the resulting JWT with `POST /api/v1/auth/token/refresh/`. The service keeps its access and refresh tokens private. An operator's Lab Connect session and a gateway enrollment authorize access only to Lab Connect. [Connector code](../standalone/care_api.py) · [Deployment environment](../deploy/standalone/env.example)

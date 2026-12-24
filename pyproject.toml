@@ -11,9 +11,6 @@ requires-python = ">=3.13,<3.14"
 license = "MIT"
 dependencies = ["Django==6.0", "djangorestframework==3.16.1", "jsonschema==4.25.1", "requests==2.33.0", "gunicorn==23.0.0", "psycopg[binary]==3.3.2", "django-environ==0.12.0"]
 
-[project.optional-dependencies]
-legacy = ["celery==5.6.0"]
-
 [project.scripts]
 labconnect-server = "lc_server.cli:main"
 
@@ -26,7 +23,7 @@ standalone = ["templates/**/*.html", "static/**/*"]
 
 [tool.ruff]
 target-version = "py313"
-extend-exclude = [".demo", "build", "dist", "**/migrations"]
+extend-exclude = ["build", "dist", "**/migrations"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]

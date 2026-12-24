@@ -210,12 +210,9 @@ def main(argv=None):
         ],
     )
     parser.add_argument("manifest", type=Path)
-    origin = parser.add_mutually_exclusive_group()
-    origin.add_argument(
-        "--labconnect",
-        help="Standalone Lab Connect HTTPS origin (default: LABCONNECT_URL)",
+    parser.add_argument(
+        "--labconnect", help="Lab Connect HTTPS origin (default: LABCONNECT_URL)"
     )
-    origin.add_argument("--care", help="Legacy plug-in mode only: CARE HTTPS origin")
     parser.add_argument(
         "--operator", help="Local Lab Connect username (default: LABCONNECT_OPERATOR)"
     )
@@ -223,11 +220,6 @@ def main(argv=None):
         "--password-file",
         type=Path,
         help="Read this operator's local password from a private file. Otherwise prompt.",
-    )
-    parser.add_argument(
-        "--token-file",
-        type=Path,
-        help="Private file containing the current operator's CARE access token. Otherwise prompt.",
     )
     parser.add_argument(
         "--preview-file",
@@ -245,18 +237,10 @@ def main(argv=None):
                 f"Validated {config['profile']} for facility {config['facility_id']}."
             )
             return 0
-        url = args.care or args.labconnect or os.getenv("LABCONNECT_URL")
+        url = args.labconnect or os.getenv("LABCONNECT_URL")
         if not url:
             parser.error(
                 "Set --labconnect or LABCONNECT_URL to this site's Lab Connect origin."
-            )
-        if args.care and (args.operator or args.password_file):
-            parser.error("Local operator credentials require --labconnect.")
-        if args.token_file and not args.care:
-            parser.error("--token-file requires legacy plug-in mode (--care).")
-        if args.action in {"preview-activities", "approve-activities"} and args.care:
-            parser.error(
-                "Activity selection requires a standalone Lab Connect installation."
             )
         if args.action == "approve-activities" and not args.preview_file:
             parser.error(
@@ -264,25 +248,17 @@ def main(argv=None):
             )
         op = Operator(url, config["facility_id"])
         try:
-            if args.care:
-                token = (
-                    args.token_file.read_text().strip()
-                    if args.token_file
-                    else getpass.getpass("Legacy CARE access token: ")
-                )
-                op.session.headers.update(Authorization="Bearer " + token)
-            else:
-                username = (
-                    args.operator
-                    or os.getenv("LABCONNECT_OPERATOR")
-                    or input("Lab Connect username: ").strip()
-                )
-                password = (
-                    args.password_file.read_text().rstrip("\r\n")
-                    if args.password_file
-                    else getpass.getpass("Lab Connect password: ")
-                )
-                op.sign_in(username, password)
+            username = (
+                args.operator
+                or os.getenv("LABCONNECT_OPERATOR")
+                or input("Lab Connect username: ").strip()
+            )
+            password = (
+                args.password_file.read_text().rstrip("\r\n")
+                if args.password_file
+                else getpass.getpass("Lab Connect password: ")
+            )
+            op.sign_in(username, password)
             result = apply(
                 op,
                 config,

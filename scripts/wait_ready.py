@@ -13,4 +13,4 @@ for _ in range(60):
         pass
     time.sleep(1)
 else:
-    raise SystemExit("CARE did not become ready. Check .demo/api.log")
+    raise SystemExit("CARE did not become ready. Check .standalone-demo/stock-api.log")
