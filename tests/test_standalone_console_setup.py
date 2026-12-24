@@ -17,10 +17,11 @@ from rest_framework.test import APITestCase, APITransactionTestCase
 from standalone.care_api import order_scope
 from standalone.clinical_models import TubeLink
 from standalone.clinical_results import process_receipt
+from standalone.edge_views import receive
+from standalone.http import digest
 from standalone.models import ActivityBinding, Audit, Device, Gateway, Mapping, Receipt
 from standalone.operators import role_names
 from standalone.tasks import reconcile
-from standalone.views import digest, receive
 from tests.test_standalone_activity import FACILITY as ACTIVITY_FACILITY
 from tests.test_standalone_activity import SetupActivities
 

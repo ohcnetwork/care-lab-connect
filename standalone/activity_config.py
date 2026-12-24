@@ -143,6 +143,14 @@ def current_bindings(device):
     return device.activity_bindings.filter(retired_at__isnull=True).order_by("slug")
 
 
+def current_approvals(device):
+    return (
+        Mapping.objects.filter(device=device)
+        .order_by("direction", "source_code", "specimen_type", "method", "-version")
+        .distinct("direction", "source_code", "specimen_type", "method")
+    )
+
+
 def ownership_lock(tenant, facility):
     key = hashlib.sha256(f"activity-owner/{tenant}/{facility}".encode()).digest()[:8]
     with connection.cursor() as cursor:
@@ -422,7 +430,6 @@ def _mismatch(unit, types, inventory):
 
 def _plan(device, data, user):
     from .clinical import scoped
-    from .views import current_approvals
 
     care = None
     aliases = care_specimens(device)
