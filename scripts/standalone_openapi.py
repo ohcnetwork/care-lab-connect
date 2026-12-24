@@ -629,7 +629,7 @@ def activity_paths():
     return paths
 
 
-def refresh_input(operation, schemas, views, clinical):
+def refresh_input(operation, schemas, edge_views, clinical):
     from rest_framework.schemas.openapi import AutoSchema
 
     from labconnect import inputs
@@ -655,7 +655,7 @@ def refresh_input(operation, schemas, views, clinical):
         edge_cls = {
             "enroll": inputs.Enrollment,
             "config": inputs.ConfigInput,
-            **views.EDGE_INPUTS,
+            **edge_views.EDGE_INPUTS,
         }[action.removeprefix("lc-edge-")]
         if edge_cls is not cls:
             raise ValueError(f"Wrong serializer for {action}")
@@ -681,8 +681,8 @@ def refresh_input(operation, schemas, views, clinical):
     schemas[name] = schema
 
 
-def install_scopes(path, pattern, method, op, views):
-    action = pattern.default_args.get("action")
+def install_scopes(path, pattern, method, op):
+    action = (pattern.name or "").removeprefix("lc-edge-").removeprefix("lc-")
     if "/edge/" in path:
         op["security"] = [] if action == "enroll" else [{"Gateway": []}]
         op["tags"] = ["Gateway"]
@@ -694,7 +694,7 @@ def install_scopes(path, pattern, method, op, views):
                 "decision" if segment.startswith("cases/") else segment
             ]
         else:
-            role = views.ACCESS[action]
+            role = pattern.callback.role
         op["x-operator-role"] = role
         op["security"] = [{**SESSION, **(CSRF if method == "post" else {})}]
         op["tags"] = ["Clinical review" if clinical else "Facility operations"]
@@ -732,7 +732,7 @@ def build():
     from django.conf import settings
     from django.urls import get_resolver, resolve
 
-    from standalone import views
+    from standalone import edge_views
 
     # The two deployments intentionally share the edge v1 contract and existing
     # facility-operation shapes. Reuse the checked-in public examples and validate
@@ -819,15 +819,7 @@ def build():
         clinical = None
         if "/clinical/" in path:
             clinical = importlib.import_module(pattern.callback.__module__)
-        if pattern.callback == views.operator:
-            action = pattern.default_args["action"]
-            allowed = {
-                "get"
-                if action
-                in {"dashboard", "raw", "definitions", "activities", "locations"}
-                else "post"
-            }
-        elif hasattr(pattern.callback, "cls"):
+        if hasattr(pattern.callback, "cls"):
             allowed = set(pattern.callback.cls.http_method_names) & {
                 "get",
                 "post",
@@ -889,8 +881,8 @@ def build():
                         },
                     },
                 )
-            refresh_input(op, schemas, views, clinical)
-            install_scopes(path, pattern, method, op, views)
+            refresh_input(op, schemas, edge_views, clinical)
+            install_scopes(path, pattern, method, op)
         paths[path] = src
     if set(paths) != set(shared) | set(new_paths):
         missing = sorted((set(shared) | set(new_paths)) - set(paths))
