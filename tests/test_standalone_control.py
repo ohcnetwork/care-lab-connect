@@ -376,6 +376,123 @@ class StandaloneControlTests(APITestCase):
             409,
         )
 
+    def assignment(self, mode="push"):
+        Device.objects.filter(pk=self.device.pk).update(status="simulated")
+        self.device.refresh_from_db()
+        assays = [{"code": "WBC", "specimen_type": "EDTA"}]
+        return services.revise_assignment(
+            self.device, uuid4(), uuid4(), "LC-00031", assays, True, mode
+        )
+
+    @patch("standalone.clinical.sync_device")
+    def test_push_outcome_is_checked_against_the_delivery_and_replays_once(self, _sync):
+        work = self.assignment()
+        dev = {"device_id": str(self.device.pk)}
+        lease = self.edge_post("lease", dev).json()["assignment"]
+        attempt = {**dev, "attempt_id": lease["attempt_id"]}
+        self.assertTrue(self.edge_post("confirm", attempt).json()["authorized"])
+
+        def outcome(state, wire):
+            reply = base64.b64encode(wire.encode()).decode()
+            return self.edge_post(
+                "outcome", {**attempt, "outcome": state, "response_b64": reply}
+            )
+
+        ack = VECTORS["ack"].replace("work-31.2", f"{work.pk}.1")
+        self.assertEqual(outcome("acknowledged", VECTORS["ack"]).status_code, 400)
+        self.assertEqual(outcome("acknowledged", "not HL7").status_code, 400)
+        self.assertEqual(outcome("rejected", ack).status_code, 400)
+        self.assertEqual(outcome("sent", ack).status_code, 400)
+        work.refresh_from_db()
+        self.assertEqual(work.status, "transmitting")
+        for _ in range(2):
+            self.assertEqual(
+                outcome("acknowledged", ack).json(), {"status": "acknowledged"}
+            )
+        self.assertEqual(outcome("unknown", ack).status_code, 409)
+        work.refresh_from_db()
+        self.assertEqual(work.status, "acknowledged")
+        self.assertEqual(
+            Audit.objects.filter(action="delivery_acknowledged").count(), 1
+        )
+
+    def test_receipt_status_is_limited_to_the_receiving_device(self):
+        receipt = self.edge_post("receipt", self.envelope()).json()
+        body = {
+            "device_id": str(self.device.pk),
+            "receipt_id": receipt["receipt_id"],
+        }
+        self.assertEqual(self.edge_post("receipt-status", body).json(), receipt)
+        other = Device.objects.create(
+            gateway=self.gateway, name="Other", profile=self.profile, connection={}
+        )
+        self.assertEqual(
+            self.edge_post(
+                "receipt-status", {**body, "device_id": str(other.pk)}
+            ).status_code,
+            404,
+        )
+
+    def test_model_pause_and_analyzer_pause_are_independent(self):
+        model, own = (
+            f"profiles/{self.profile}/pause/",
+            f"devices/{self.device.pk}/pause/",
+        )
+        self.assertEqual(
+            self.post("profiles/unknown-v1/pause/", {"paused": True}).status_code, 400
+        )
+
+        def paused():
+            return self.edge_post("config", {}).json()["devices"][0]["paused"]
+
+        self.assertFalse(paused())
+        self.assertEqual(
+            self.post(model, {"paused": True}).json(),
+            {"profile": self.profile, "paused": True},
+        )
+        self.assertTrue(paused())
+        self.assertTrue(self.post(own, {"paused": True}).json()["paused"])
+        self.post(model, {"paused": False})
+        self.assertTrue(paused())
+        self.assertFalse(self.post(own, {"paused": False}).json()["paused"])
+        self.assertFalse(paused())
+        self.assertEqual(
+            Audit.objects.filter(action="profile_pause_changed").count(), 2
+        )
+        self.roles("review")
+        self.assertEqual(self.post(model, {"paused": True}).status_code, 403)
+        self.assertEqual(self.post(own, {"paused": True}).status_code, 403)
+
+    @patch("standalone.clinical.sync_device")
+    def test_refresh_reads_only_active_analyzers(self, sync):
+        self.assertEqual(self.post("refresh/", {}).json(), {"refreshed": True})
+        sync.assert_not_called()
+        Device.objects.filter(pk=self.device.pk).update(status="simulated")
+        self.assertEqual(self.post("refresh/", {}).status_code, 200)
+        sync.assert_called_once_with(self.device)
+        self.assertEqual(self.post("refresh/", {"extra": 1}).status_code, 400)
+        self.roles("read")
+        self.assertEqual(self.post("refresh/", {}).status_code, 403)
+        sync.assert_called_once()
+
+    @patch("standalone.clinical.sync_device")
+    def test_send_queues_an_available_order_for_push(self, sync):
+        work = self.assignment("query")
+        dev = {"device_id": str(self.device.pk)}
+        path = f"assignments/{work.pk}/send/"
+        self.assertIsNone(self.edge_post("lease", dev).json()["assignment"])
+        self.assertEqual(
+            self.post(path, {}).json(),
+            {"id": str(work.pk), "status": "available", "mode": "push"},
+        )
+        sync.assert_called_with(self.device, accession="LC-00031")
+        self.assertEqual(
+            Audit.objects.get(action="send", subject=work.pk).actor, self.operator
+        )
+        self.assertIsNotNone(self.edge_post("lease", dev).json()["assignment"])
+        self.assertEqual(self.post(path, {}).status_code, 409)
+        self.assertEqual(self.post(f"assignments/{uuid4()}/send/", {}).status_code, 404)
+
 
 @override_settings(
     LABCONNECT_TENANT="control-test",

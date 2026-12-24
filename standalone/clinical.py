@@ -262,6 +262,18 @@ def tubes_for(device, scanned):
     return lookup(device, scanned)[0]
 
 
+def resolve_accession(device, scanned):
+    """The sample ID CARE holds for a scanned barcode, or None; called by the ledger."""
+    return next(
+        (
+            tube["accession_identifier"]
+            for _, tube in tubes_for(device, scanned)
+            if collected(tube)
+        ),
+        None,
+    )
+
+
 def identity(order):
     encounter = order["encounter"]
     return encounter["facility"]["id"], encounter["id"], encounter["patient"]["id"]
