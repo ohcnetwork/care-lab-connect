@@ -17,10 +17,10 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 import psycopg
-from jsonschema import Draft4Validator, FormatChecker
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
+from scripts.standalone_openapi import CONTRACT, check_reply
 from simulators.reference import CBC, ExchangeError, cbc_query, cbc_result
 from tests.standalone_acceptance.client import (
     ROOT,
@@ -99,26 +99,10 @@ def exercise(original_facility, original_order, original_definition):
 
 
 def verify_contract(route, method, response):
-    contract = json.loads((ROOT / "contracts/standalone-openapi-v1.json").read_text())
+    contract = json.loads(CONTRACT.read_text())
     path = "/api/labconnect/v1/facilities/{facility_id}/" + route
-    definition = contract["paths"][path][method]["responses"]["200"]["content"][
-        "application/json"
-    ]["schema"]
-
-    # Translate the OpenAPI 3.0 nullable keyword for a Draft 4 validator.
-    def nullable(node):
-        if isinstance(node, list):
-            return [nullable(n) for n in node]
-        if not isinstance(node, dict):
-            return node
-        converted = {k: nullable(v) for k, v in node.items() if k != "nullable"}
-        if node.get("nullable"):
-            converted["type"] = [node["type"], "null"]
-        return converted
-
-    Draft4Validator(nullable(definition), format_checker=FormatChecker()).validate(
-        response
-    )
+    media = contract["paths"][path][method]["responses"]["200"]["content"]
+    check_reply(media["application/json"]["schema"], response)
 
 
 def commission(api, site, login_args, stages, verify_result):

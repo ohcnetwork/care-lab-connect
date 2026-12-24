@@ -115,11 +115,11 @@ The stock REST interface exposes the state visible at each read. A change that o
 
 ## Verify the contract
 
-Run these commands at the repository root with the standalone Python dependencies installed. The script loads the standalone Django router, verifies the registered JSON routes and their HTTP methods, checks shared example payloads with the input serializers, and validates the result against the bundled OpenAPI 3.0 schema. It runs offline and requires no database credentials.
+Run these commands at the repository root with the standalone Python dependencies installed. The script loads the standalone Django router, verifies the registered JSON routes and their HTTP methods, checks the example payloads with the input serializers, and validates the file against the bundled OpenAPI 3.0 schema. It runs offline and requires no database credentials.
 
 ```sh
 python scripts/standalone_openapi.py --check
-python scripts/standalone_openapi.py   # Regenerate after an intentional API change.
+python scripts/standalone_openapi.py   # Refresh after an intentional API change.
 ```
 
-The legacy plugin's v1 contract supplies compatible wire examples for the shared Go client. The standalone artifact documents its own inbound security schemes and session endpoints. [Generator](../scripts/standalone_openapi.py) · [Versioned standalone API](../contracts/standalone-openapi-v1.json)
+Edit summaries, examples and response shapes in the contract file. The script rewrites its request schemas, operator roles, security and shared error replies from the live code. [Contract check](../scripts/standalone_openapi.py) · [Versioned standalone API](../contracts/standalone-openapi-v1.json)
