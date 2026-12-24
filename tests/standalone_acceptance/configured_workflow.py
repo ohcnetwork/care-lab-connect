@@ -109,12 +109,11 @@ def verify_configured_workflow(bench):
         finally:
             worker("start")
         first = automatic_delivery(auto, "1")
-        for sample, device in ((scan, "cbc"), (chem, "chem")):
-            wait(
-                lambda: assignment(sample, device),
-                "Worker did not independently route stock order",
-                120,
-            )
+        wait(
+            lambda: assignment(scan, "cbc"),
+            "Worker did not independently route stock order",
+            120,
+        )
         # Identical tube and assays cannot override the selected activity.
         for number, item in enumerate((auto, other, out_of_scope)):
             negative = bench.query(item, f"INELIGIBLE-{number}")

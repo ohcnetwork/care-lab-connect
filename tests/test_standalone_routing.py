@@ -1,6 +1,8 @@
 """Exercise the standalone worker and delivery ledger with real PostgreSQL approvals."""
 
+import json
 import os
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import UUID, uuid4
@@ -24,6 +26,8 @@ from standalone.models import (
     Mapping,
 )
 from standalone.tasks import reconcile
+
+VECTORS = json.loads((Path(__file__).parent / "protocol/vectors/cbc.json").read_text())
 
 
 @override_settings(LABCONNECT_DEMO=True, LABCONNECT_TENANT="activity-route")
@@ -182,6 +186,29 @@ class RoutingCase(TestCase):
 
 
 class WorkerRoutingTests(RoutingCase):
+    def test_barcode_query_returns_only_the_scanned_tubes_orders(self):
+        Device.objects.filter(pk=self.device.pk).update(mode="query")
+        self.device.refresh_from_db()
+        self.binding(self.device, self.panel)
+        _, tube = self.place(self.panel)
+        self.place(self.panel)
+
+        def scan(label):
+            wire = VECTORS["query"].replace("LC-00031", label).encode()
+            return services.query(self.device, wire)
+
+        response, attempts = scan(tube["accession_identifier"])
+        item = Assignment.objects.get(device=self.device)
+        self.assertEqual(item.accession, tube["accession_identifier"])
+        self.assertIn(str(item.pk).encode(), response)
+        self.assertEqual([a.assignment_id for a in attempts], [item.pk])
+
+        tube["status"] = "unavailable"
+        for label in (tube["accession_identifier"], "NOT-A-TUBE"):
+            response, attempts = scan(label)
+            self.assertNotIn(str(item.pk).encode(), response)
+            self.assertEqual(attempts, [])
+
     def test_worker_auto_routes_only_selected_activity_and_never_replays(self):
         selected = self.binding(self.device, self.panel)
         peer = self.machine("Different activity")
