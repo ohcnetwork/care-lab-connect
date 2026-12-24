@@ -21,6 +21,8 @@ from django.test import LiveServerTestCase, TransactionTestCase, override_settin
 from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
+from labconnect.inputs import BenchEvidence
+from labconnect.protocol import get_profile
 from labconnect.site_config import main as site_config
 from standalone import services
 from standalone.models import (
@@ -29,6 +31,7 @@ from standalone.models import (
     Audit,
     Device,
     Gateway,
+    Issue,
     Mapping,
     Receipt,
 )
@@ -368,6 +371,7 @@ class StandaloneControlTests(APITestCase):
         )
         self.assertIsNone(self.edge_post("lease", dev).json()["assignment"])
         self.assertEqual(Assignment.objects.get().status, "unknown")
+        self.assertTrue(Issue.objects.filter(assignment=work, open=True).exists())
         self.assertEqual(Attempt.objects.get(pk=claim["attempt_id"]).status, "unknown")
         self.assertEqual(
             self.post(
@@ -415,6 +419,104 @@ class StandaloneControlTests(APITestCase):
         self.assertEqual(
             Audit.objects.filter(action="delivery_acknowledged").count(), 1
         )
+
+    def amend(self, work, assays, mode="query"):
+        services.revise_assignment(
+            self.device,
+            work.service_request_id,
+            work.specimen_id,
+            work.accession,
+            assays,
+            bool(assays),
+            mode,
+        )
+        work.refresh_from_db()
+
+    @patch("standalone.clinical.sync_device")
+    def test_late_ack_closes_only_the_attempt_that_was_sent(self, _sync):
+        work = self.assignment()
+        attempt = services.lease(self.device)
+        self.assertTrue(services.confirm(self.device, attempt))
+        self.amend(work, [{"code": "HGB", "specimen_type": "EDTA"}])
+        ack = VECTORS["ack"].replace("work-31.2", f"{work.pk}.1").encode()
+        services.outcome(self.device, attempt, "acknowledged", ack)
+        work.refresh_from_db()
+        self.assertEqual(attempt.status, "acknowledged")
+        self.assertEqual(attempt.assays[0]["code"], "WBC")
+        self.assertEqual((work.status, work.revision), ("reconciliation", 2))
+
+    def test_amended_order_drops_an_explicit_push(self):
+        work = self.assignment("push")
+        self.amend(work, [{"code": "HGB", "specimen_type": "EDTA"}])
+        self.assertEqual(work.mode, "query")
+
+    @patch("standalone.clinical.sync_device")
+    def test_transport_evidence_can_arrive_after_expiry_but_not_change(self, _sync):
+        self.assignment()
+        attempt = services.lease(self.device)
+        services.confirm(self.device, attempt)
+        Attempt.objects.update(lease_until=timezone.now() - timedelta(seconds=1))
+        services.expire_attempts(self.device)
+        attempt.refresh_from_db()
+        details = {
+            "byte_count": len(attempt.wire),
+            "expected_bytes": len(attempt.wire),
+            "ack_class": "invalid_ack",
+        }
+        for _ in range(2):
+            services.outcome(self.device, attempt, "unknown", b"partial", details)
+        with self.assertRaises(services.Conflict):
+            services.outcome(self.device, attempt, "unknown", b"other", details)
+        self.assertEqual(bytes(attempt.response), b"partial")
+        self.assertEqual(Audit.objects.get(action="transport_unknown").details, details)
+
+    @patch("standalone.clinical.sync_device")
+    @patch("standalone.clinical.resolve_accession", return_value="LC-00031")
+    def test_rescan_repeats_the_same_work_until_it_is_withdrawn(self, _resolve, _sync):
+        work = self.assignment("query")
+        scan = VECTORS["query"].replace("LC-00031", "T-01").encode()
+        first, (attempt,) = services.query(self.device, scan)
+        services.outcome(self.device, attempt, "sent", b"")
+        second, (again,) = services.query(self.device, scan)
+        for reply in (first, second):
+            self.assertIn(str(work.pk).encode(), reply)
+        self.assertEqual(attempt.delivery_id, again.delivery_id)
+        self.amend(work, [])
+        self.assertEqual(work.status, "reconciliation")
+        reply, attempts = services.query(self.device, scan)
+        self.assertIn(b"QAK|TAG-04|NF", reply)
+        self.assertFalse(attempts)
+
+    def test_bench_evidence_binds_approver_firmware_directions_and_timing(self):
+        profile, approver = get_profile(self.profile), uuid4()
+        query = {"max_ms": 4000, "role": "tcp-client", "trace_sha256": "a" * 64}
+        evidence = {
+            "model": profile["model"],
+            "firmware": profile["firmware"],
+            "host_mode": "host bidirectional",
+            "date": timezone.localdate().isoformat(),
+            "approver": str(approver),
+            "record": "urn:example:signed-bench-record",
+            "sha256": "b" * 64,
+            "directions": {"query": query},
+        }
+        context = {
+            "approver_id": approver,
+            "directions": ["query"],
+            "profile": profile,
+        }
+
+        def valid(**changes):
+            return BenchEvidence(
+                data={**evidence, **changes}, context=context
+            ).is_valid()
+
+        self.assertTrue(valid())
+        self.assertFalse(valid(firmware="unobserved"))
+        self.assertFalse(valid(approver=str(uuid4())))
+        self.assertFalse(valid(sha256=""))
+        self.assertFalse(valid(directions={}))
+        self.assertFalse(valid(directions={"query": {**query, "max_ms": 5001}}))
 
     def test_receipt_status_is_limited_to_the_receiving_device(self):
         receipt = self.edge_post("receipt", self.envelope()).json()
