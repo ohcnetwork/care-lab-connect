@@ -8,6 +8,7 @@ from uuid import UUID
 from django.conf import settings
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
@@ -506,7 +507,9 @@ def order_locations(facility, device=None):
 
 @operation("GET", "read")
 def locations(request, facility):
-    machine = request.query_params.get("machine")
+    machine = serializers.UUIDField(allow_null=True).run_validation(
+        request.query_params.get("machine") or None
+    )
     device = locked_device(facility, machine) if machine else None
     return Response(order_locations(facility, device))
 
