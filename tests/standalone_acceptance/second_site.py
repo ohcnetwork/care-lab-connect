@@ -21,12 +21,23 @@ from jsonschema import Draft4Validator, FormatChecker
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
-from simulators.reference import CBC, cbc_result
-from tests.acceptance.client import ROOT, private_json
-from tests.acceptance.run import check, wait
-from tests.acceptance.site_config import qualify
-from tests.acceptance.transport import free_port
-from tests.standalone_acceptance.client import STATE, Operator, Stock, load
+from simulators.reference import CBC, ExchangeError, cbc_query, cbc_result
+from tests.standalone_acceptance.client import (
+    ROOT,
+    STATE,
+    Operator,
+    Stock,
+    check,
+    load,
+    private_json,
+    wait,
+)
+from tests.standalone_acceptance.transport import (
+    Agent,
+    Relay,
+    free_port,
+    listener_ready,
+)
 
 
 @contextmanager
@@ -85,6 +96,175 @@ def exercise(original_facility, original_order, original_definition):
         qualify_site(original_facility, original_order, original_definition, stages)
     finally:
         private_json(STATE / "verified.json", stages)
+
+
+def verify_contract(route, method, response):
+    contract = json.loads((ROOT / "contracts/standalone-openapi-v1.json").read_text())
+    path = "/api/labconnect/v1/facilities/{facility_id}/" + route
+    definition = contract["paths"][path][method]["responses"]["200"]["content"][
+        "application/json"
+    ]["schema"]
+
+    # Translate the OpenAPI 3.0 nullable keyword for a Draft 4 validator.
+    def nullable(node):
+        if isinstance(node, list):
+            return [nullable(n) for n in node]
+        if not isinstance(node, dict):
+            return node
+        converted = {k: nullable(v) for k, v in node.items() if k != "nullable"}
+        if node.get("nullable"):
+            converted["type"] = [node["type"], "null"]
+        return converted
+
+    Draft4Validator(nullable(definition), format_checker=FormatChecker()).validate(
+        response
+    )
+
+
+def commission(api, site, login_args, stages, verify_result):
+    """Commission the released manifest through the CLI, the edge and the native wire."""
+    gate = api.post(api.lab + "enroll/", {"name": "Second site reference gateway"})
+    conf = json.loads((ROOT / "profiles/sites/demo-west-activities.json").read_text())
+    port = free_port()
+    conf.update(facility_id=site["facility_id"], gateway_id=gate["gateway_id"])
+    conf["connection"]["listen"] = f"127.0.0.1:{port}"
+    catalog_response = api.get(api.lab + "activities/")
+    verify_contract("activities/", "get", catalog_response)
+    matches = [
+        a for a in catalog_response["results"] if a["slug"] == site["panels"]["cbc"]
+    ]
+    check(len(matches) == 1, "Expected one exact second-site CBC activity")
+    conf["activities"] = [{"id": matches[0]["id"], "slug": matches[0]["slug"]}]
+    path = STATE / "site.json"
+    private_json(path, conf)
+
+    def cli(action, *args, fail=False):
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "labconnect.site_config",
+                action,
+                str(path),
+                *login_args,
+                *args,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=45,
+        )
+        if fail:
+            check(result.returncode != 0, "Invalid commissioning action succeeded")
+            return result.stderr
+        if result.returncode != 0:
+            raise RuntimeError(f"{action} failed ({result.stderr.strip()})")
+        return json.loads(result.stdout)
+
+    device = cli("bind")
+    check(cli("bind")["id"] == device["id"], "Binding retry duplicated a device")
+    cli("activate-simulation", fail=True)
+    stages.append("binding_replay_and_precommission_hold")
+    with ExitStack() as stack:
+        relay = Relay(STATE, api.url)
+        stack.callback(relay.close)
+        edge = Agent(STATE, relay, gate["credential"])
+        stack.callback(edge.close)
+        edge.start()
+        wait(lambda: listener_ready(port, edge), "Second site CBC listener unavailable")
+        barcode = "CONFIG-CBC"
+        check(
+            cbc_result("127.0.0.1", port, barcode)["ack"] == "CA",
+            "Second site test was not durably captured",
+        )
+
+        def receipt():
+            return next(
+                (
+                    r["id"]
+                    for r in api.get(api.lab + "dashboard/")["receipts"]
+                    if r.get("accession") == barcode and r["device_id"] == device["id"]
+                ),
+                None,
+            )
+
+        captured = wait(receipt, "Second site's commissioning receipt never arrived")
+        cli(
+            "commission",
+            "--receipt-id",
+            captured,
+            "--barcode",
+            barcode,
+            "--connection-checked",
+        )
+        stages.append("real_mllp_receipt_commissioned")
+        check(
+            "HTTP 400" in cli("activate-simulation", fail=True),
+            "Draft device activated without activity approval",
+        )
+        reviewed = cli("preview-activities")
+        verify_contract("devices/{pk}/activities/preview/", "post", reviewed)
+        check(
+            not reviewed["blockers"] and reviewed["expected_revision"] == 0,
+            "New site's profile did not match initial catalog",
+        )
+        panel = reviewed["activities"][0]
+        check(
+            panel["id"] == conf["activities"][0]["id"],
+            "Preview selected a different activity",
+        )
+        check(
+            any(row["type"] == "EDTA" for row in panel["specimens"]),
+            "Preview omitted the CARE specimen definition",
+        )
+        expected = {
+            site["definitions"][code]["id"]: code for code in ("HGB", "WBC", "PLT")
+        }
+        check(
+            {row["id"]: row["source_code"] for row in panel["observations"]}
+            == expected,
+            "Preview resolved an unintended definition or analyzer assay",
+        )
+        preview_file = STATE / "reviewed.json"
+        private_json(preview_file, reviewed)
+        confirmation = ("approve-activities", "--preview-file", str(preview_file))
+        ack = cli(*confirmation)
+        verify_contract("devices/{pk}/activities/", "post", ack)
+        check(
+            ack == cli(*confirmation) and ack["activity_revision"] == 1,
+            "Replaying the approval altered the persisted revision",
+        )
+        private_json(preview_file, {**reviewed, "expected_revision": 8})
+        check(
+            "HTTP 409" in cli(*confirmation, fail=True),
+            "Stale activity confirmation was accepted",
+        )
+        stages.extend(
+            [
+                "exact_stock_activity_specimen_and_observations_previewed",
+                "single_approval_replay_and_stale_revision_conflict",
+            ]
+        )
+        cli("activate-simulation")
+
+        def query_when_active():
+            # A freshly activated server may respond before the edge has polled its
+            # new configuration. Probe an unknown accession to avoid claiming work.
+            try:
+                return (
+                    cbc_query("127.0.0.1", port, "LC-SETUP-READINESS")["status"] == "NF"
+                )
+            except (ConnectionError, ExchangeError):
+                return False
+
+        wait(query_when_active, "The activated edge listener did not become ready")
+        reply = cbc_query("127.0.0.1", port, site["orders"]["scan"]["accession"])
+        check(
+            reply["status"] == "OK"
+            and sorted(w["order_code"] for w in reply["work"]) == ["HGB", "PLT", "WBC"],
+            "Second facility did not receive its configured panel",
+        )
+        stages.append("site_activation_and_native_query")
+        verify_result(port)
 
 
 def qualify_site(original_facility, original_order, original_definition, stages):
@@ -182,7 +362,7 @@ def qualify_site(original_facility, original_order, original_definition, stages)
         )
         stages.append("operator_and_care_service_denied_other_facility")
 
-        def result(port, _response):
+        def result(port):
             snapshot = operator.get(operator.lab + "dashboard/")
             mapping = snapshot["mappings"][0]
             device_id = snapshot["devices"][0]["id"]
@@ -265,34 +445,7 @@ def qualify_site(original_facility, original_order, original_definition, stages)
                 ]
             )
 
-        contract = json.loads(
-            (ROOT / "contracts/standalone-openapi-v1.json").read_text()
-        )
-
-        def verify_contract(route, method, response):
-            path = "/api/labconnect/v1/facilities/{facility_id}/" + route
-            definition = contract["paths"][path][method]["responses"]["200"]["content"][
-                "application/json"
-            ]["schema"]
-
-            # Translate the OpenAPI 3.0 nullable keyword for a Draft 4 validator.
-            def nullable(node):
-                if isinstance(node, list):
-                    return [nullable(n) for n in node]
-                if not isinstance(node, dict):
-                    return node
-                converted = {k: nullable(v) for k, v in node.items() if k != "nullable"}
-                if node.get("nullable"):
-                    converted["type"] = [node["type"], "null"]
-                return converted
-
-            Draft4Validator(
-                nullable(definition), format_checker=FormatChecker()
-            ).validate(response)
-
-        qualify(
-            STATE,
-            stages,
+        commission(
             operator,
             site,
             [
@@ -303,9 +456,8 @@ def qualify_site(original_facility, original_order, original_definition, stages)
                 "--password-file",
                 str(secret_file),
             ],
-            backend_url=origin,
-            verify_result=result,
-            verify_contract=verify_contract,
+            stages,
+            result,
         )
 
 

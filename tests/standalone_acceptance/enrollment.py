@@ -15,9 +15,8 @@ from pathlib import Path
 
 import requests
 
-from tests.acceptance.client import ROOT, private_json
-from tests.acceptance.transport import Agent, Relay
-from tests.standalone_acceptance.client import Operator, load
+from tests.standalone_acceptance.client import ROOT, Operator, load, private_json
+from tests.standalone_acceptance.transport import Agent, Relay
 
 
 def check(condition, message):

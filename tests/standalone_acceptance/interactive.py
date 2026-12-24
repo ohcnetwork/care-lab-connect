@@ -5,7 +5,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 from simulators.reference import CBC, CHEM, cbc_result, receive_push
-from tests.acceptance.seed import order
+from tests.standalone_acceptance.seed import order
 
 
 def _report(bench, tube, expected):

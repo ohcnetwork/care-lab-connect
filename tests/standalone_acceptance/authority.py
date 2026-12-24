@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from simulators.reference import receive_push
-from tests.acceptance.run import check, wait
-from tests.acceptance.seed import order as place_order
 from tests.standalone_acceptance import proxy
+from tests.standalone_acceptance.client import check, wait
+from tests.standalone_acceptance.seed import order as place_order
 
 
 def worker(verb):

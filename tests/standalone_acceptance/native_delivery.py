@@ -3,7 +3,8 @@
 from uuid import uuid4
 
 from simulators.reference import CBC, receive_push
-from tests.acceptance.run import check, listener_ready, wait
+from tests.standalone_acceptance.client import check, wait
+from tests.standalone_acceptance.transport import listener_ready
 
 
 def verify_lost_ack(bench):

@@ -10,9 +10,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from tests.acceptance.client import ROOT, private_json
 from tests.standalone_acceptance.browser_setup import machine_setup, native_gateway
-from tests.standalone_acceptance.client import STATE, load, loopback
+from tests.standalone_acceptance.client import ROOT, STATE, load, loopback, private_json
 
 SECTIONS = (
     "Bench overview",
