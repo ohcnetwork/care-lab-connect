@@ -513,3 +513,49 @@ func (a *agent) stat(id string) heartbeat {
 	defer a.mu.Unlock()
 	return a.health[id]
 }
+func TestStartsWithConfigCachedByOlderGateway(t *testing.T) {
+	s := storage(t)
+	if e := s.save("identity", identity{Token: "t", GatewayID: "A", Version: 1}); e != nil {
+		t.Fatal(e)
+	}
+	old := peer("cbc-hl7-v1", "cbc")
+	old.Gateway = gateway{}
+	if e := s.save("config", configuration{Version: 1, Devices: []device{old}}); e != nil {
+		t.Fatal(e)
+	}
+	served := make(chan struct{}, 1)
+	api := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/config/" {
+			json.NewEncoder(w).Encode(configuration{Version: 1})
+			select {
+			case served <- struct{}{}:
+			default:
+			}
+			return
+		}
+		w.Write([]byte("{}"))
+	}))
+	defer api.Close()
+	a, e := newAgent(settings{Server: api.URL + "/", PollMS: 100}, s)
+	if e != nil {
+		t.Fatal(e)
+	}
+	a.client = api.Client()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- a.run(ctx) }()
+	select {
+	case <-served:
+	case e := <-done:
+		t.Fatalf("refused to start: %v", e)
+	case <-time.After(5 * time.Second):
+		t.Fatal("never asked the server for its configuration")
+	}
+	time.Sleep(300 * time.Millisecond)
+	cancel()
+	<-done
+	var saved configuration
+	if _, e := s.get("config", &saved); e != nil || saved.Version != 1 || len(saved.Devices) != 0 {
+		t.Fatalf("server configuration not saved: %+v %v", saved, e)
+	}
+}

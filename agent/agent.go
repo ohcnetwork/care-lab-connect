@@ -357,10 +357,12 @@ func (a *agent) run(ctx context.Context) error {
 	if ok, e := a.store.get("config", &cached); e != nil {
 		return e
 	} else if ok {
-		if e = validateConfig(cached); e != nil {
-			return e
+		if validateConfig(cached) == nil {
+			a.apply(ctx, cached, devices)
+		} else {
+			// A list cached by an older gateway may not validate here; wait for the server's.
+			cached = configuration{}
 		}
-		a.apply(ctx, cached, devices)
 	}
 	group.Add(1)
 	go func() { defer group.Done(); a.upload(ctx) }()
