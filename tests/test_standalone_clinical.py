@@ -3,7 +3,6 @@
 import hashlib
 import json
 import os
-from collections import Counter
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -22,6 +21,7 @@ from standalone.care_api import LOOKUP, Care, CareRefused, CareUnavailable, Cred
 from standalone.clinical import scoped as real_scoped
 from standalone.clinical_models import SourceAnalyte
 from standalone.clinical_results import (
+    REJECTED,
     NeedsReview,
     _apply,
     _matching_report,
@@ -348,7 +348,7 @@ class ClinicalTransportTests(SimpleTestCase):
             ) as remote,
             self.assertRaises(CareUnavailable),
         ):
-            care.add_observation(uuid4(), uuid4(), {})
+            care.write_observations(uuid4(), uuid4(), [{}])
         self.assertEqual(remote.call_count, 1)
 
 
@@ -411,7 +411,7 @@ class DurableReadbackTests(SimpleTestCase):
         )
         with patch("standalone.clinical_results.scoped", return_value=self.care):
             _apply(row, {})
-        self.care.add_observation.assert_not_called()
+        self.care.write_observations.assert_not_called()
         self.care.create_report.assert_not_called()
         return row
 
@@ -434,7 +434,7 @@ class DurableReadbackTests(SimpleTestCase):
             self.report["observations"] = observations
             with self.assertRaises(NeedsReview):
                 self.recover()
-        self.care.add_observation.assert_not_called()
+        self.care.write_observations.assert_not_called()
 
     def test_component_readback_requires_every_component(self):
         part: dict[str, Any] = {
@@ -466,8 +466,8 @@ class DurableReadbackTests(SimpleTestCase):
         anchor = Mock(patient_id=self.patient, report_id=None, attempted_at=True)
         marker = "Unique synthetic report"
         self.report["note"] = marker
-        self.care.reports.return_value = [self.report]
-        found = _matching_report(self.care, self.order, anchor, marker)
+        order = {**self.order, "diagnostic_reports": [self.report]}
+        found = _matching_report(self.care, order, anchor, marker)
         self.assertEqual(found["id"], self.report["id"])
         anchor.save.assert_called_once_with(update_fields=["report_id"])
         anchor.report_id = None
@@ -478,8 +478,8 @@ class DurableReadbackTests(SimpleTestCase):
             [{**self.report, "note": "someone else"}],
         ]:
             with self.subTest(listing=listing), self.assertRaises(NeedsReview):
-                self.care.reports.return_value = listing
-                _matching_report(self.care, self.order, anchor, marker)
+                order = {**self.order, "diagnostic_reports": listing}
+                _matching_report(self.care, order, anchor, marker)
         self.care.create_report.assert_not_called()
 
 
@@ -543,12 +543,12 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
         remote.facility, remote.username = ACTIVITY_FACILITY, "bridge"
         self.tube_known = True
         remote.label.side_effect = lambda code: (
-            ("found", (self.order, self.tube))
-            if code == "1960" and self.tube_known
+            ("found", (self.current_order(), self.tube))
+            if code == self.tube["accession_identifier"] and self.tube_known
             else ("absent", None)
         )
         remote.order.side_effect = lambda pk: (
-            self.order if str(pk) == self.order["id"] else None
+            self.current_order() if str(pk) == self.order["id"] else None
         )
         remote.panel.side_effect = lambda order: self.panel
         remote.reports.side_effect = lambda patient, order_id: [
@@ -572,27 +572,39 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
                     "observations": [],
                 }
             )
+            return self.reports[-1]
 
-        def add_observation(patient, report, body):
+        def write_observations(patient, report, bodies):
             target = next(r for r in self.reports if r["id"] == str(report))
-            target["observations"].append(
-                {
-                    **body["observation"],
-                    "id": str(uuid4()),
-                    "observation_definition": {
-                        "id": definitions[body["observation_definition"]]["id"]
-                    },
-                    "created_by": {"username": "bridge"},
-                    "updated_by": {"username": "bridge"},
-                }
-            )
+            for body in bodies:
+                target["observations"].append(
+                    {
+                        **body["observation"],
+                        "id": str(uuid4()),
+                        "observation_definition": {
+                            "id": definitions[body["observation_definition"]]["id"]
+                        },
+                        "created_by": {"username": "bridge"},
+                        "updated_by": {"username": "bridge"},
+                    }
+                )
+            return True
 
         remote.create_report.side_effect = create_report
-        remote.add_observation.side_effect = add_observation
+        remote.write_observations.side_effect = write_observations
         self.enterContext(
             patch("standalone.clinical_results.scoped", return_value=remote)
         )
         self.enterContext(patch.dict(os.environ, {"CARE_LOCATION_IDS": self.location}))
+
+    def current_order(self):
+        return {
+            **self.order,
+            "diagnostic_reports": [
+                {k: r[k] for k in ("id", "status", "note", "modified_date")}
+                for r in self.reports
+            ],
+        }
 
     def receive(self, values):
         source = {
@@ -607,8 +619,8 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
             "work_id": None,
             "work_version": None,
             "message_id": str(uuid4()),
-            "run_id": "1960:20261208090500",
-            "accession": "1960",
+            "run_id": self.tube["accession_identifier"] + ":20261208090500",
+            "accession": self.tube["accession_identifier"],
             "specimen_type": "LP15247-7",
             "sample_kind": "patient",
             "analytes": [
@@ -635,7 +647,9 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
         ]
         status, receipt = self.receive(values)
         self.assertEqual(status, "processed")
-        self.assertEqual(self.remote.add_observation.call_count, 2)
+        # The plain value and the differential's components go in one write.
+        self.assertEqual(self.remote.write_observations.call_count, 1)
+        self.assertEqual(len(self.remote.write_observations.call_args.args[2]), 2)
         observations = {
             o["observation_definition"]["id"]: o
             for o in self.reports[0]["observations"]
@@ -663,7 +677,8 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
         work = Assignment.objects.get(device=self.device)
         self.assertEqual(work.status, "completed")
 
-    def test_one_cbc_result_reads_each_care_resource_once(self):
+    def cbc(self):
+        """Approve all 22 tests of the analyzer's CBC; returns their units."""
         units = {a["code"]: a["unit"] for a in get_profile("adx-heme-340-v1")["assays"]}
         tests = {
             code: self.observation(code, "urn-" + code, unit)
@@ -681,22 +696,207 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
         self.assertEqual(self.confirm(chosen).status_code, 200)
         Device.objects.filter(pk=self.device.pk).update(status="bench_verified")
         self.device.refresh_from_db()
-        self.remote.reset_mock()
-        # Through the real scoped(), so matching shares one set of reads.
-        with (
-            patch("standalone.clinical.scoped", real_scoped),
-            patch("standalone.clinical_results.scoped", real_scoped),
-            patch("standalone.clinical.client", return_value=self.remote),
-        ):
-            status, _ = self.receive([(code, "1.0", u) for code, u in units.items()])
-        self.assertEqual(status, "processed")
-        calls = Counter(name for name, _, _ in self.remote.method_calls)
-        self.assertEqual(calls.pop("add_observation"), 22)
-        # Each post is read back once; everything else is read once for the result.
-        self.assertEqual(calls.pop("report"), 22 + 1)
-        self.assertEqual(
-            calls, {"label": 1, "panel": 1, "reports": 2, "create_report": 1}
+        return units
+
+    def http_care(self):
+        """A real CARE client, through the real shared reads, talking to a fake CARE."""
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                {
+                    "CARE_API_URL": "https://care.example.test",
+                    "CARE_SERVICE_USERNAME": "bridge",
+                },
+            )
         )
+        care = Care()
+        care.credentials.access = "A"
+        care.session.request = self.serve
+        self.requests: list[str] = []
+        # The real client sends CARE only sample IDs of 5 characters or more.
+        self.tube["accession_identifier"] = "SYN-1960"
+        self.order["activity_definition"]["slug"] = self.panel["slug"]
+        self.enterContext(patch("standalone.clinical.scoped", real_scoped))
+        self.enterContext(patch("standalone.clinical_results.scoped", real_scoped))
+        self.enterContext(patch("standalone.clinical.client", return_value=care))
+        return care
+
+    def serve(self, method, url, json=None, **options):
+        path = url.split("/api/v1/", 1)[1]
+        self.requests.append(path)
+        return response(*self.route(method, path, json))
+
+    def route(self, method, path, body):
+        core = f"facility/{ACTIVITY_FACILITY}/"
+        reports = f"patient/{self.patient}/diagnostic_report/"
+        if path == core + "specimen/retrieve_by_accession_identifier/":
+            sr = {"id": self.order["id"], "encounter": self.order["encounter"]}
+            return 200, {**self.tube, "service_request": sr}
+        if path == core + f"service_request/{self.order['id']}/":
+            return 200, self.current_order()
+        if path == core + f"activity_definition/{self.panel['slug']}/":
+            return 200, self.panel
+        if path == reports and method == "POST":
+            return 200, self.remote.create_report.side_effect(self.patient, body)
+        if path == reports:
+            listed = self.current_order()["diagnostic_reports"]
+            return 200, {"count": len(listed), "results": listed}
+        report, _, action = path.removeprefix(reports).partition("/")
+        if action == "upsert_observations/":
+            # Like CARE: save in order, and keep what was saved when refusing a value.
+            for observation in body["observations"]:
+                if observation["observation"]["value"].get("value") == "666":
+                    return 400, {"errors": [{"type": "validation_error", "msg": "No"}]}
+                self.remote.write_observations.side_effect(
+                    self.patient, report, [observation]
+                )
+            return 200, {"message": "Observations updated"}
+        if path.startswith(reports) and not action:
+            return 200, next(r for r in self.reports if r["id"] == report)
+        raise AssertionError(f"Unexpected CARE call {method} {path}")
+
+    def care_path(self, name):
+        core = f"facility/{ACTIVITY_FACILITY}/"
+        return {
+            "lookup": core + "specimen/retrieve_by_accession_identifier/",
+            "order": core + f"service_request/{self.order['id']}/",
+            "test": core + f"activity_definition/{self.panel['slug']}/",
+            "new report": f"patient/{self.patient}/diagnostic_report/",
+        }.get(name) or f"patient/{self.patient}/diagnostic_report/{name}/"
+
+    def test_one_cbc_result_takes_thirteen_care_requests(self):
+        units = self.cbc()
+        self.http_care()
+        status, _ = self.receive([(code, "1.0", u) for code, u in units.items()])
+        self.assertEqual(status, "processed")
+        self.assertEqual(len(self.reports[0]["observations"]), 22)
+        report = self.reports[0]["id"]
+        # Check the values: sample (with its order) and test. Under the order lock:
+        # check again, create the report and find it on the order, check again, then
+        # send all 22 values in one upsert and read them back.
+        self.assertEqual(
+            self.requests,
+            [
+                self.care_path(name)
+                for name in (
+                    *("lookup", "order", "test"),
+                    *("lookup", "order", "test"),
+                    *("new report", "order", report),
+                    *("lookup", "order"),
+                    *(report + "/upsert_observations", report),
+                )
+            ],
+        )
+
+    def test_a_result_for_an_existing_report_takes_ten_care_requests(self):
+        units = self.cbc()
+        report = self.remote.create_report.side_effect(
+            self.patient,
+            {
+                "status": "preliminary",
+                "note": "Started in CARE",
+                "service_request": self.order["id"],
+            },
+        )["id"]
+        self.http_care()
+        status, _ = self.receive([(code, "1.0", u) for code, u in units.items()])
+        self.assertEqual(status, "processed")
+        self.assertEqual(len(self.reports[0]["observations"]), 22)
+        self.assertEqual(
+            self.requests,
+            [
+                self.care_path(name)
+                for name in (
+                    *("lookup", "order", "test", report),
+                    *("lookup", "order", "test", report),
+                    *(report + "/upsert_observations", report),
+                )
+            ],
+        )
+
+    def test_a_value_care_refuses_holds_only_itself(self):
+        units = self.cbc()
+        self.http_care()
+        refused = list(units)[10]
+        status, receipt = self.receive(
+            [
+                (code, "666" if code == refused else "1.0", u)
+                for code, u in units.items()
+            ]
+        )
+        self.assertEqual(status, "review")
+        rows = SourceAnalyte.objects.filter(receipt=receipt)
+        self.assertEqual(rows.get(code=refused).reason, REJECTED)
+        self.assertEqual(rows.filter(disposition="posted").count(), 21)
+        # CARE kept the values before the refused one; none is sent twice.
+        self.assertEqual(len(self.reports[0]["observations"]), 21)
+
+    def test_a_report_started_in_care_after_the_checks_gets_the_values(self):
+        units = self.cbc()
+        care = self.http_care()
+
+        def start_report_then_serve(method, url, **options):
+            answer = self.serve(method, url, **options)
+            # Someone starts the report in CARE right after the checks read the order.
+            if (
+                url.endswith(f"/service_request/{self.order['id']}/")
+                and not self.reports
+            ):
+                self.remote.create_report.side_effect(
+                    self.patient,
+                    {
+                        "status": "preliminary",
+                        "note": "Started in CARE",
+                        "service_request": self.order["id"],
+                    },
+                )
+            return answer
+
+        care.session.request = start_report_then_serve
+        status, _ = self.receive([(code, "1.0", u) for code, u in units.items()])
+        self.assertEqual(status, "processed")
+        self.assertEqual(len(self.reports), 1)
+        self.assertEqual(len(self.reports[0]["observations"]), 22)
+
+    def test_an_order_cancelled_after_the_checks_gets_no_values(self):
+        units = self.cbc()
+        care = self.http_care()
+
+        def cancel_then_serve(method, url, **options):
+            answer = self.serve(method, url, **options)
+            # Cancelled in CARE right after the checks first read the order.
+            if url.endswith(f"/service_request/{self.order['id']}/"):
+                self.order["status"] = "revoked"
+            return answer
+
+        care.session.request = cancel_then_serve
+        status, receipt = self.receive([(code, "1.0", u) for code, u in units.items()])
+        self.assertEqual(status, "review")
+        self.assertEqual(self.reports, [])
+        self.assertEqual(
+            set(
+                SourceAnalyte.objects.filter(receipt=receipt).values_list(
+                    "reason", flat=True
+                )
+            ),
+            {"The CARE order or specimen changed before posting."},
+        )
+
+    def test_a_write_whose_answer_is_lost_is_never_sent_again(self):
+        units = self.cbc()
+        care = self.http_care()
+
+        def save_then_lose_the_answer(method, url, **options):
+            answer = self.serve(method, url, **options)
+            if url.endswith("/upsert_observations/"):
+                raise requests.Timeout()
+            return answer
+
+        care.session.request = save_then_lose_the_answer
+        status, _ = self.receive([(code, "1.0", u) for code, u in units.items()])
+        # The readback finds the values CARE saved; none is sent a second time.
+        self.assertEqual(status, "processed")
+        self.assertEqual(len(self.reports[0]["observations"]), 22)
 
     def test_missing_component_is_held_for_review_and_nothing_is_posted(self):
         values = [
@@ -704,7 +904,7 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
         ]
         status, receipt = self.receive(values)
         self.assertEqual(status, "review")
-        self.remote.add_observation.assert_not_called()
+        self.remote.write_observations.assert_not_called()
         self.assertEqual(
             set(
                 SourceAnalyte.objects.filter(receipt=receipt).values_list(
@@ -738,7 +938,7 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
             self.assertEqual(retry_unknown_tube(receipt.pk), "processed")
         receipt.refresh_from_db()
         self.assertNotIn("tube_retries", receipt.metadata)
-        self.assertEqual(self.remote.add_observation.call_count, 1)
+        self.assertEqual(self.remote.write_observations.call_count, 1)
         self.assertFalse(Issue.objects.filter(receipt=receipt, open=True).exists())
 
     def test_unknown_tube_stops_retrying_after_a_day(self):
@@ -822,7 +1022,7 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
         response = self.retry()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, {"posted": 1, "held": len(values) - 1})
-        self.assertEqual(self.remote.add_observation.call_count, 1)
+        self.assertEqual(self.remote.write_observations.call_count, 1)
         self.assertEqual(
             SourceAnalyte.objects.get(receipt=receipt, code="WBC").disposition,
             "posted",
@@ -839,7 +1039,7 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
 
         # A repeat touches nothing already posted.
         self.assertEqual(self.retry().data, {"posted": 0, "held": len(values) - 1})
-        self.assertEqual(self.remote.add_observation.call_count, 1)
+        self.assertEqual(self.remote.write_observations.call_count, 1)
 
     def test_retry_sample_refuses_while_one_is_running(self):
         self.hold_short_label([("WBC", "10.7", "10*9/L")])
@@ -861,7 +1061,7 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
         finally:
             other.close()
         self.assertEqual(response.status_code, 409)
-        self.remote.add_observation.assert_not_called()
+        self.remote.write_observations.assert_not_called()
         self.assertEqual(self.retry().data, {"posted": 1, "held": 0})
 
     def test_retry_sample_needs_review_permission_and_csrf(self):
@@ -876,9 +1076,9 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
         browser = APIClient(enforce_csrf_checks=True)
         browser.force_login(self.actor)
         self.assertEqual(self.retry(browser).status_code, 403)
-        self.remote.add_observation.assert_not_called()
+        self.remote.write_observations.assert_not_called()
         self.assertEqual(self.retry().status_code, 200)
-        self.assertEqual(self.remote.add_observation.call_count, 1)
+        self.assertEqual(self.remote.write_observations.call_count, 1)
 
     def test_preview_says_why_reprocess_is_unavailable(self):
         receipt = self.hold_short_label([("WBC", "10.7", "10*9/L")])

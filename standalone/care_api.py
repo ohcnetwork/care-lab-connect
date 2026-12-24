@@ -577,7 +577,9 @@ class Care:
             clinical_write=True,
         )
 
-    def add_observation(self, patient, report, body):
+    def write_observations(self, patient, report, observations):
+        """Post a result's values in one upsert. When CARE refuses one value it raises
+        CareWriteRejected, and keeps the values it saved before that one."""
         return self.request(
             "POST",
             "patient/"
@@ -585,7 +587,7 @@ class Care:
             + "/diagnostic_report/"
             + uuid_text(report)
             + "/upsert_observations/",
-            json={"observations": [body]},
+            json={"observations": observations},
             clinical_write=True,
         )
 

@@ -3,6 +3,7 @@
 import hashlib
 import json
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -16,6 +17,7 @@ from .care_api import LOOKUP, CareUnavailable, CareWriteRejected, order_in_scope
 from .clinical import (
     SHARED_VISITS,
     approvals,
+    forget_reads,
     identity,
     lookup,
     may_post,
@@ -297,7 +299,7 @@ def _value(row, definition):
 
 def _previous(care, order, definition_id):
     previous = []
-    for report in care.reports(identity(order)[2], order["id"]):
+    for report in order.get("diagnostic_reports") or []:
         detail = care.report(identity(order)[2], report["id"])
         if not _report_identity(detail, order):
             raise CareUnavailable()
@@ -319,7 +321,7 @@ def _save_original(row, previous):
 
 
 def _matching_report(care, order, anchor, marker):
-    reports = care.reports(anchor.patient_id, order["id"])
+    reports = order.get("diagnostic_reports") or []
     if any(r["status"] == "final" for r in reports):
         raise NeedsReview(
             "A signed CARE report exists. Follow the laboratory amendment procedure."
@@ -360,9 +362,14 @@ def _matching_report(care, order, anchor, marker):
     return report
 
 
+def _slot(row, order):
+    """A repeat gets its own report; every other value goes to its order's report."""
+    return row.assignment_id if row.assignment.parent_id else order["id"]
+
+
 def _report(care, order, row):
     patient = identity(order)[2]
-    slot = row.assignment_id if row.assignment.parent_id else order["id"]
+    slot = _slot(row, order)
     anchor, _ = ReportWrite.objects.get_or_create(
         facility_id=care.facility,
         slot=slot,
@@ -398,7 +405,11 @@ def _report(care, order, row):
         care.create_report(patient, payload)
     except (CareUnavailable, CareWriteRejected):
         pass
-    return _matching_report(care, order, anchor, marker)
+    # The order now lists the new report: read it again before any value goes in.
+    current = care.order(order["id"])
+    if not current:
+        raise NeedsReview("The CARE order or specimen changed before posting.")
+    return _matching_report(care, current, anchor, marker)
 
 
 def _readback(row, care):
@@ -612,109 +623,204 @@ def _source_note(row):
     )
 
 
-def _apply(row, parsed, allow_new=False):
-    if connection.in_atomic_block:
-        raise RuntimeError("Commit clinical write evidence before contacting CARE.")
-    if row.attempted_at:
-        _readback(row, scoped(row.run.device.gateway.facility_id))
-        return
+REJECTED = "CARE rejected this result and saved nothing. Check the value and enter it in CARE by hand; Lab Connect will not send it again."
+
+
+@dataclass(eq=False)
+class _Plan:
+    """One CARE observation ready to post: its row, the rows of its other components,
+    and the CARE state it was checked against."""
+
+    row: SourceAnalyte
+    members: list
+    care: object
+    order: dict
+    definition: dict
+    expected: dict
+    body: dict
+
+
+def _plan(row, parsed, allow_new):
+    """Check one value and build its CARE observation. Nothing is written yet."""
     prepared = _prepare(row, parsed, allow_new)
     if not prepared:
-        return
+        return None
     care, order, definition, value = prepared
     siblings = (
         _components(row, parsed, allow_new, definition)
         if definition.get("component")
         else []
     )
-    others = [s for s, _ in siblings]
-    with serial("order/" + order["id"]):
-        # A remote writer could have acted since preparation; repeat the native report checks.
-        current_order = _fresh_target(care, order, definition, row, others)
-        report = _report(care, current_order, row)
-        # Report acquisition may itself have created a remote resource and
-        # required readback. Re-read the stock authorization target and the
-        # selected report immediately before persisting the observation intent.
-        current_order = _fresh_target(care, order, definition, row, others)
-        report = care.report(identity(current_order)[2], report["id"])
-        if (
-            not _report_identity(report, current_order)
-            or report["status"] != "preliminary"
-        ):
-            raise NeedsReview("The CARE report changed before posting.")
-        current = [
-            o
-            for o in report.get("observations", [])
-            if (o.get("observation_definition") or {}).get("id") == definition["id"]
-        ]
-        if current:
-            _save_original(row, [(report, o) for o in current])
-            raise NeedsReview(
-                "A result now exists in the selected CARE report. Compare it before posting."
-            )
-        note = _source_note(row)
-        components = None
-        if definition.get("component"):
-            # One CARE observation carries every component; the parent holds no value.
-            note = f"Lab Connect source {row.pk}. Components of {definition['title']}."
-            components = [
-                {
-                    "code": {
-                        k: v
-                        for k, v in _target(definition, member.mapping)["code"].items()
-                        if k in {"system", "version", "code", "display"}
-                    },
-                    "value": member_value,
-                    "note": _source_note(member),
-                }
-                for member, member_value in sorted(
-                    [(row, value), *siblings],
-                    # Same order as the CARE definition lists its components.
-                    key=lambda m: [
-                        component_code(c) for c in definition["component"]
-                    ].index(m[0].mapping.component_code),
-                )
-            ]
-            value = {}
-        row.report_id, row.patient_id = report["id"], identity(order)[2]
-        effective = row.source["instrument_time"] or row.receipt.captured_at.isoformat()
-        row.expected = {
-            "note": note,
-            "value": value,
-            "definition_id": definition["id"],
-            "value_type": definition["permitted_data_type"],
-            "effective_datetime": effective,
-            **({"components": components} if components else {}),
-        }
-        row.attempted_at = timezone.now()
-        with transaction.atomic():
-            row.save()
-            for member in others:
-                # Each sibling records the same intent and is read back on its own turn.
-                member.report_id, member.patient_id = row.report_id, row.patient_id
-                member.expected, member.attempted_at = row.expected, row.attempted_at
-                member.save()
-        body = {
-            "observation_definition": definition["slug"],
-            "observation": {
-                "status": "final",
-                "value_type": definition["permitted_data_type"],
-                "value": value,
-                "effective_datetime": effective,
-                "note": note,
-                "category": {
-                    "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-                    "code": "laboratory",
-                    "display": "Laboratory",
+    note = _source_note(row)
+    components = None
+    if definition.get("component"):
+        # One CARE observation carries every component; the parent holds no value.
+        note = f"Lab Connect source {row.pk}. Components of {definition['title']}."
+        components = [
+            {
+                "code": {
+                    k: v
+                    for k, v in _target(definition, member.mapping)["code"].items()
+                    if k in {"system", "version", "code", "display"}
                 },
-                **({"component": components} if components else {}),
+                "value": member_value,
+                "note": _source_note(member),
+            }
+            for member, member_value in sorted(
+                [(row, value), *siblings],
+                # Same order as the CARE definition lists its components.
+                key=lambda m: [
+                    component_code(c) for c in definition["component"]
+                ].index(m[0].mapping.component_code),
+            )
+        ]
+        value = {}
+    effective = row.source["instrument_time"] or row.receipt.captured_at.isoformat()
+    expected = {
+        "note": note,
+        "value": value,
+        "definition_id": definition["id"],
+        "value_type": definition["permitted_data_type"],
+        "effective_datetime": effective,
+        **({"components": components} if components else {}),
+    }
+    body = {
+        "observation_definition": definition["slug"],
+        "observation": {
+            "status": "final",
+            "value_type": definition["permitted_data_type"],
+            "value": value,
+            "effective_datetime": effective,
+            "note": note,
+            "category": {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "laboratory",
+                "display": "Laboratory",
             },
-        }
+            **({"component": components} if components else {}),
+        },
+    }
+    return _Plan(row, [s for s, _ in siblings], care, order, definition, expected, body)
+
+
+def _recheck(care, order, plans, held):
+    """The checks right before a write, for each value not yet held."""
+    current = None
+    for plan in plans:
+        if plan in held:
+            continue
         try:
-            care.add_observation(row.patient_id, row.report_id, body)
-        except (CareUnavailable, CareWriteRejected):
+            current = _fresh_target(
+                care, order, plan.definition, plan.row, plan.members
+            )
+        except NeedsReview as exc:
+            held[plan] = exc
+    return current
+
+
+def _write(care, patient, report_id, plans):
+    """Send every value in one upsert. If CARE refuses one, send the rest alone, so a
+    bad value holds only itself. Returns the plans CARE refused."""
+    try:
+        care.write_observations(patient, report_id, [p.body for p in plans])
+        return set()
+    except CareUnavailable:
+        return set()  # Unknown outcome: the readback settles it.
+    except CareWriteRejected:
+        if len(plans) == 1:
+            return set(plans)
+    # CARE keeps the values it saved before the one it refused: never send those twice.
+    kept = {
+        o.get("note")
+        for o in (care.report(patient, report_id) or {}).get("observations", [])
+    }
+    rejected = set()
+    for plan in plans:
+        if plan.expected["note"] in kept:
+            continue
+        try:
+            care.write_observations(patient, report_id, [plan.body])
+        except CareWriteRejected:
+            rejected.add(plan)
+        except CareUnavailable:
             pass
-        _readback(row, care)
+    return rejected
+
+
+def _post(plans):
+    """Post one report's values: check CARE again under the order lock, then write
+    them all in one upsert and read them back. Returns {plan: why it is held}."""
+    if connection.in_atomic_block:
+        raise RuntimeError("Commit clinical write evidence before contacting CARE.")
+    care, order, first = plans[0].care, plans[0].order, plans[0].row
+    held = {}
+    with serial("order/" + order["id"]):
+        try:
+            # A remote writer could have acted since planning; read CARE again.
+            forget_reads()
+            current = _recheck(care, order, plans, held)
+            if not current:
+                return held
+            report = _report(care, current, first)
+            current = _recheck(care, order, plans, held)
+            live = [p for p in plans if p not in held]
+            if not current or not live:
+                return held
+            report = care.report(identity(current)[2], report["id"])
+            if (
+                not _report_identity(report, current)
+                or report["status"] != "preliminary"
+            ):
+                raise NeedsReview("The CARE report changed before posting.")
+            targets = set()
+            for plan in live:
+                existing = [
+                    o
+                    for o in report.get("observations", [])
+                    if (o.get("observation_definition") or {}).get("id")
+                    == plan.definition["id"]
+                ]
+                if existing:
+                    _save_original(plan.row, [(report, o) for o in existing])
+                    held[plan] = NeedsReview(
+                        "A result now exists in the selected CARE report. Compare it before posting."
+                    )
+                elif plan.definition["id"] in targets:
+                    held[plan] = NeedsReview(
+                        "A result for this test already exists in CARE. Review the manual entry, repeat or proposed amendment."
+                    )
+                targets.add(plan.definition["id"])
+            live = [p for p in live if p not in held]
+            if not live:
+                return held
+            patient, now = identity(order)[2], timezone.now()
+            with transaction.atomic():
+                for plan in live:
+                    for member in (plan.row, *plan.members):
+                        member.report_id, member.patient_id = report["id"], patient
+                        member.expected, member.attempted_at = plan.expected, now
+                        member.save()
+            rejected = _write(care, patient, report["id"], live)
+            for plan in live:
+                try:
+                    for member in (plan.row, *plan.members):
+                        _readback(member, care)
+                except NeedsReview as exc:
+                    held[plan] = NeedsReview(REJECTED) if plan in rejected else exc
+        except NeedsReview as exc:
+            for plan in plans:
+                held.setdefault(plan, exc)
+    return held
+
+
+def _apply(row, parsed, allow_new=False):
+    """Post one value now, as a clinical review decision does."""
+    if row.attempted_at:
+        _readback(row, scoped(row.run.device.gateway.facility_id))
+        return
+    plan = _plan(row, parsed, allow_new)
+    if plan and (held := _post([plan])):
+        raise held[plan]
 
 
 def _finish(row):
@@ -834,9 +940,11 @@ def _process(receipt, parsed):
         )[0]
         for source in parsed["analytes"]
     ]
+    # Check every value first, then post each report's values together.
+    plans, claimed = [], set()
     for row in rows:
         row.refresh_from_db()
-        if row.disposition != "pending":
+        if row.disposition != "pending" or row.pk in claimed:
             continue
         try:
             if conflict:
@@ -845,14 +953,30 @@ def _process(receipt, parsed):
                 )
             if run.sample_kind != "patient":
                 row.disposition = "control"
-            else:
-                _apply(row, parsed)
+            elif row.attempted_at:
+                _readback(row, scoped(row.run.device.gateway.facility_id))
+            elif plan := _plan(row, parsed, False):
+                plans.append(plan)
+                claimed.update(member.pk for member in plan.members)
+                continue
         except NotOrdered as exc:
             row.disposition, row.reason = "not_ordered", str(exc)
         except NeedsReview as exc:
             row.disposition, row.reason = "review", str(exc)
             _issue(receipt, row.reason)
         _finish(row)
+    reports = {}
+    for plan in plans:
+        key = (plan.order["id"], str(_slot(plan.row, plan.order)))
+        reports.setdefault(key, []).append(plan)
+    for group in reports.values():
+        held = _post(group)
+        for plan in group:
+            for member in (plan.row, *plan.members):
+                if plan in held:
+                    member.disposition, member.reason = "review", str(held[plan])
+                    _issue(receipt, member.reason)
+                _finish(member)
     held = SourceAnalyte.objects.filter(receipt=receipt, disposition="review")
     receipt.status = (
         "review"

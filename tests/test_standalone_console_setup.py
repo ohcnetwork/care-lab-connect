@@ -382,23 +382,33 @@ class TestCopyTests(SetupActivities, APITransactionTestCase):
                     "observations": [],
                 }
             )
-
-        def add_observation(patient, report, body):
-            target = next(r for r in self.reports if r["id"] == str(report))
-            target["observations"].append(
+            # CARE lists each report on its order.
+            by_id[body["service_request"]]["diagnostic_reports"].append(
                 {
-                    **body["observation"],
-                    "id": str(uuid4()),
-                    "observation_definition": {
-                        "id": slugs[body["observation_definition"]]["id"]
-                    },
-                    "created_by": {"username": "bridge"},
-                    "updated_by": {"username": "bridge"},
+                    k: self.reports[-1][k]
+                    for k in ("id", "status", "note", "modified_date")
                 }
             )
+            return self.reports[-1]
+
+        def write_observations(patient, report, bodies):
+            target = next(r for r in self.reports if r["id"] == str(report))
+            for body in bodies:
+                target["observations"].append(
+                    {
+                        **body["observation"],
+                        "id": str(uuid4()),
+                        "observation_definition": {
+                            "id": slugs[body["observation_definition"]]["id"]
+                        },
+                        "created_by": {"username": "bridge"},
+                        "updated_by": {"username": "bridge"},
+                    }
+                )
+            return True
 
         remote.create_report.side_effect = create_report
-        remote.add_observation.side_effect = add_observation
+        remote.write_observations.side_effect = write_observations
         self.enterContext(
             patch("standalone.clinical_results.scoped", return_value=remote)
         )
@@ -485,7 +495,7 @@ class TestCopyTests(SetupActivities, APITransactionTestCase):
         self.assertEqual(self.send("NOT-IN-CARE").status_code, 400)
         self.assertEqual(self.send("TS-1").status_code, 400)
         self.assertEqual(Receipt.objects.count(), 1)
-        self.remote.add_observation.assert_not_called()
+        self.remote.write_observations.assert_not_called()
 
 
 @override_settings(
