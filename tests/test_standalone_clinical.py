@@ -510,101 +510,7 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
         self.assertEqual(self.confirm(chosen).status_code, 200)
         Device.objects.filter(pk=self.device.pk).update(status="bench_verified")
         self.device.refresh_from_db()
-        self.location, self.patient = str(uuid4()), str(uuid4())
-        self.tube = {
-            "id": str(uuid4()),
-            "accession_identifier": "1960",
-            "status": "available",
-            "received_time": "2026-12-08T09:00:00+05:30",
-            "specimen_type": {"system": "urn:test:specimens", "code": "LP15247-7"},
-            "specimen_definition": {"id": self.specimen["id"]},
-        }
-        self.order = {
-            "id": str(uuid4()),
-            "status": "active",
-            "intent": "order",
-            "activity_definition": {"id": self.panel["id"]},
-            "created_date": "2026-12-08T08:00:00+05:30",
-            "modified_date": "2026-12-08T08:00:00+05:30",
-            "locations": [{"id": self.location}],
-            "specimens": [self.tube],
-            "diagnostic_reports": [],
-            "encounter": {
-                "id": str(uuid4()),
-                "facility": {"id": ACTIVITY_FACILITY},
-                "patient": {"id": self.patient},
-            },
-        }
-        self.reports: list[dict[str, Any]] = []
-        self.definitions = definitions = {
-            d["slug"]: d for d in self.panel["observation_result_requirements"]
-        }
-        remote = self.remote
-        remote.facility, remote.username = ACTIVITY_FACILITY, "bridge"
-        self.tube_known = True
-        remote.label.side_effect = lambda code: (
-            ("found", (self.current_order(), self.tube))
-            if code == self.tube["accession_identifier"] and self.tube_known
-            else ("absent", None)
-        )
-        remote.order.side_effect = lambda pk: (
-            self.current_order() if str(pk) == self.order["id"] else None
-        )
-        remote.panel.side_effect = lambda order: self.panel
-        remote.reports.side_effect = lambda patient, order_id: [
-            {k: r[k] for k in ("id", "status", "note", "modified_date")}
-            for r in self.reports
-        ]
-        remote.report.side_effect = lambda patient, pk: next(
-            (r for r in self.reports if r["id"] == str(pk)), None
-        )
-
-        def create_report(patient, body):
-            self.reports.append(
-                {
-                    "id": str(uuid4()),
-                    "status": body["status"],
-                    "note": body["note"],
-                    "modified_date": "2026-12-08T09:10:00+05:30",
-                    "service_request": {"id": body["service_request"]},
-                    "encounter": self.order["encounter"],
-                    "created_by": {"username": "bridge"},
-                    "observations": [],
-                }
-            )
-            return self.reports[-1]
-
-        def write_observations(patient, report, bodies):
-            target = next(r for r in self.reports if r["id"] == str(report))
-            for body in bodies:
-                target["observations"].append(
-                    {
-                        **body["observation"],
-                        "id": str(uuid4()),
-                        "observation_definition": {
-                            "id": definitions[body["observation_definition"]]["id"]
-                        },
-                        "created_by": {"username": "bridge"},
-                        "updated_by": {"username": "bridge"},
-                    }
-                )
-            return True
-
-        remote.create_report.side_effect = create_report
-        remote.write_observations.side_effect = write_observations
-        self.enterContext(
-            patch("standalone.clinical_results.scoped", return_value=remote)
-        )
-        self.enterContext(patch.dict(os.environ, {"CARE_LOCATION_IDS": self.location}))
-
-    def current_order(self):
-        return {
-            **self.order,
-            "diagnostic_reports": [
-                {k: r[k] for k in ("id", "status", "note", "modified_date")}
-                for r in self.reports
-            ],
-        }
+        (self.order,) = self.stock_care("1960", self.panel)
 
     def receive(self, values):
         source = {
@@ -685,7 +591,6 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
             for code, unit in units.items()
         }
         self.panel["observation_result_requirements"] = list(tests.values())
-        self.definitions.update({d["slug"]: d for d in tests.values()})
         chosen = self.selection(
             self.panel,
             overrides=[
@@ -733,13 +638,13 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
             sr = {"id": self.order["id"], "encounter": self.order["encounter"]}
             return 200, {**self.tube, "service_request": sr}
         if path == core + f"service_request/{self.order['id']}/":
-            return 200, self.current_order()
+            return 200, self.current_order(self.order)
         if path == core + f"activity_definition/{self.panel['slug']}/":
             return 200, self.panel
         if path == reports and method == "POST":
             return 200, self.remote.create_report.side_effect(self.patient, body)
         if path == reports:
-            listed = self.current_order()["diagnostic_reports"]
+            listed = self.current_order(self.order)["diagnostic_reports"]
             return 200, {"count": len(listed), "results": listed}
         report, _, action = path.removeprefix(reports).partition("/")
         if action == "upsert_observations/":

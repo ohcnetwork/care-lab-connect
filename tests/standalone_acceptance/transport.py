@@ -7,6 +7,7 @@ import ssl
 import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 from urllib.parse import SplitResult, urlsplit
 
 from tests.standalone_acceptance.client import ROOT
@@ -147,7 +148,7 @@ class Agent:
         )
         self.config.chmod(0o600)
         self.log = (directory / "agent.log").open("ab")
-        self.process = None
+        self.process: Any = None
 
     def start(self):
         self.process = subprocess.Popen(

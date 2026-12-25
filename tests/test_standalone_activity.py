@@ -1,5 +1,6 @@
 """Atomic, facility-scoped activity approvals and catalog safety on PostgreSQL."""
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from threading import Barrier
@@ -172,6 +173,109 @@ class SetupActivities(TestCase):
             },
             format="json",
         )
+
+    def stock_care(self, accession, *panels):
+        """Fake CARE with one collected tube ordered for each panel. It keeps posted reports."""
+        location, self.patient = str(uuid4()), str(uuid4())
+        self.tube = {
+            "id": str(uuid4()),
+            "accession_identifier": accession,
+            "status": "available",
+            "received_time": "2026-12-08T09:00:00+05:30",
+            "specimen_type": dict(self.specimen["type_collected"]),
+            "specimen_definition": {"id": self.specimen["id"]},
+        }
+        self.tube_known = True
+        encounter = {
+            "id": str(uuid4()),
+            "facility": {"id": FACILITY},
+            "patient": {"id": self.patient},
+        }
+        orders = [
+            {
+                "id": str(uuid4()),
+                "status": "active",
+                "intent": "order",
+                "activity_definition": {"id": panel["id"]},
+                "created_date": "2026-12-08T08:00:00+05:30",
+                "modified_date": "2026-12-08T08:00:00+05:30",
+                "locations": [{"id": location}],
+                "specimens": [self.tube],
+                "encounter": encounter,
+            }
+            for panel in panels
+        ]
+        self.reports: list[dict[str, Any]] = []
+        remote = self.remote
+        remote.facility, remote.username = FACILITY, "bridge"
+        remote.label.side_effect = lambda code: (
+            ("found", (self.current_order(orders[0]), self.tube))
+            if self.tube_known and code == self.tube["accession_identifier"]
+            else ("absent", None)
+        )
+        remote.order.side_effect = lambda pk: next(
+            (self.current_order(o) for o in orders if o["id"] == str(pk)), None
+        )
+        remote.panel.side_effect = lambda order: next(
+            p for p in panels if p["id"] == order["activity_definition"]["id"]
+        )
+        remote.reports.side_effect = lambda patient, order_id: self.listed(order_id)
+        remote.report.side_effect = lambda patient, pk: next(
+            (r for r in self.reports if r["id"] == str(pk)), None
+        )
+
+        def create_report(patient, body):
+            self.reports.append(
+                {
+                    "id": str(uuid4()),
+                    "status": body["status"],
+                    "note": body["note"],
+                    "modified_date": "2026-12-08T09:10:00+05:30",
+                    "service_request": {"id": body["service_request"]},
+                    "encounter": encounter,
+                    "created_by": {"username": "bridge"},
+                    "observations": [],
+                }
+            )
+            return self.reports[-1]
+
+        def write_observations(patient, report, bodies):
+            definitions = {
+                d["slug"]: d["id"]
+                for panel in panels
+                for d in panel["observation_result_requirements"]
+            }
+            remote.report(patient, report)["observations"].extend(
+                {
+                    **body["observation"],
+                    "id": str(uuid4()),
+                    "observation_definition": {
+                        "id": definitions[body["observation_definition"]]
+                    },
+                    "created_by": {"username": "bridge"},
+                    "updated_by": {"username": "bridge"},
+                }
+                for body in bodies
+            )
+            return True
+
+        remote.create_report.side_effect = create_report
+        remote.write_observations.side_effect = write_observations
+        self.enterContext(
+            patch("standalone.clinical_results.scoped", return_value=remote)
+        )
+        self.enterContext(patch.dict(os.environ, {"CARE_LOCATION_IDS": location}))
+        return orders
+
+    def listed(self, order_id):
+        return [
+            {k: r[k] for k in ("id", "status", "note", "modified_date")}
+            for r in self.reports
+            if r["service_request"]["id"] == str(order_id)
+        ]
+
+    def current_order(self, order):
+        return {**order, "diagnostic_reports": self.listed(order["id"])}
 
 
 @override_settings(
