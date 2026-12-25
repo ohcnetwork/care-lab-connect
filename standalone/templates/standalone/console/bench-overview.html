@@ -32,9 +32,9 @@
     {% if instruments %}<div class="table-wrap"><table class="stack-narrow" aria-labelledby="instruments-heading">
       <thead><tr><th scope="col">Analyzer</th><th scope="col">Verified</th><th scope="col">Connection</th><th scope="col">Last result received</th><th scope="col">Waiting</th></tr></thead>
       <tbody>{% for d in instruments %}<tr>
-        <th scope="row">{{ d.name }}<small>{{ d.model }}</small></th>
+        <th scope="row">{{ d.name }}<small>{{ d.profile|analyzer_model }}</small></th>
         <td data-label="Verified"><div>{% if d.paused %}<span class="badge warning">Paused</span>{% else %}<span class="badge {{ d.status|status_tone }}">{{ d.status|status_label }}</span>{% endif %}</div></td>
-        <td data-label="Connection"><div>{{ d.connection_label }}<small>Lab PC last seen · {{ d.gateway_seen|display_time }}</small><small>Last analyzer message · {{ d.telemetry.last_message_at|display_time }}</small>
+        <td data-label="Connection"><div>{{ d.connected|yesno:"Last reported connected,Last reported disconnected,Analyzer status not reported" }}<small>Lab PC last seen · {{ d.gateway_seen|display_time }}</small><small>Last analyzer message · {{ d.telemetry.last_message_at|display_time }}</small>
           {% if d.telemetry.last_error %}<small>{{ d.telemetry.last_error|status_label }}</small>{% endif %}</div></td>
         <td data-label="Last result received">{{ d.last_receipt|display_time }}</td><td data-label="Waiting">{{ d.queue_depth }}</td>
       </tr>{% endfor %}</tbody>
@@ -46,7 +46,7 @@
       <thead><tr><th scope="col">Analyzer</th><th scope="col">Problem</th><th scope="col">Next step</th></tr></thead>
       <tbody>{% for issue in open_issues %}<tr>
         <th scope="row">{{ issue.instrument }}</th>
-        <td><strong>{{ issue.code|status_label }}</strong>{% if issue.message %}<small>{{ issue.message }}</small>{% endif %}</td>
+        <td><strong>{{ issue.code|status_label }}</strong>{% if issue.detail %}<small>{{ issue.detail }}</small>{% endif %}</td>
         <td>{% if permissions.review %}<a class="btn-link" href="{% if issue.code == 'clinical_review' %}?tab=clinical-review{% else %}?tab=worklist&amp;issue={{ issue.id|urlencode }}#issue-resolution{% endif %}">Review<span class="sr-only">: {{ issue.code|status_label }} on {{ issue.instrument }}</span></a>{% else %}Needs a reviewer{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="empty">No open problems.</p>{% endif %}

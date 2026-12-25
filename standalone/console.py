@@ -86,10 +86,6 @@ def _next_target(candidate):
     return fallback + ("?" + url.query if url.query else "")
 
 
-def _redirect_after_post(url):
-    return HttpResponseRedirect(url, status=303)
-
-
 def _login_redirect(next_url):
     return HttpResponseRedirect(
         reverse("console-login") + "?" + urlencode({"next": next_url})
@@ -110,7 +106,10 @@ class FacilityAPI:
     def redirect(self, message="", **query):
         if message:
             messages.success(self.request, message)
-        return _redirect_after_post(self.url(**query))
+        return HttpResponseRedirect(self.url(**query), status=303)
+
+    def post(self, name, data=None, **route_kwargs):
+        return self(name, method="POST", data=data, **route_kwargs)
 
     def __call__(self, name, *, method="GET", data=None, query=None, **route_kwargs):
         """Re-enter DRF with the browser's authenticated session and submitted CSRF token.
@@ -211,7 +210,7 @@ def sign_in(request):
             and operators.permissions(user, operators.facility_uuid())["read"]
         ):
             login(request, user)
-            return _redirect_after_post(target)
+            return HttpResponseRedirect(target, status=303)
         context.update(
             error="Unable to sign in with those credentials.", username_value=username
         )
@@ -224,7 +223,7 @@ def sign_in(request):
 @csrf_protect
 def sign_out(request):
     logout(request)
-    return _redirect_after_post(reverse("console-login"))
+    return HttpResponseRedirect(reverse("console-login"), status=303)
 
 
 def _error(request, status, detail, context=None):
@@ -238,7 +237,6 @@ def _error(request, status, detail, context=None):
             else "",
             "auto_refresh": False,
             "error": detail,
-            "status": status,
             "title": "Request could not be completed",
         },
         status=status,
@@ -287,12 +285,9 @@ def facility_page(request, facility):
             if key != "clinical-review" or grants["review"]
         ],
         "permissions": grants,
-        "facility_id": str(facility),
         "facility_name": settings.LABCONNECT_FACILITY_NAME,
         "tenant": operators.tenant(),
         "username": request.user.get_username(),
-        "operator_id": str(operators.operator_identifier(request.user)),
-        "care_web_url": settings.CARE_WEB_URL.rstrip("/"),
         "auto_refresh": (
             tab == OVERVIEW
             and request.method == "GET"

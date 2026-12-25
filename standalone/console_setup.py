@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from labconnect.protocol import get_profile
 
-from .activity_config import MANUAL, row_key
+from .activity_config import MANUAL
 from .console import ConsoleError
 from .models import Device, Mapping
 from .operators import operator_identifier, tenant
@@ -52,18 +52,10 @@ MACHINE_ACTIONS = {
     "find-activities",
     "review-requirements",
     "review-release",
-    "review-changes",
     "save-setup",
     "edit-selection",
 }
 SIGNOFF_LIMIT = 10 * 1024 * 1024
-MAPPING_STATES = {
-    "approved": "Matched before",
-    "matched": "Matched",
-    "select": "Choose analyzer test",
-    "conflict": "Needs attention",
-    "manual": "Entered in CARE",
-}
 
 
 def _require(dashboard, permission):
@@ -117,11 +109,7 @@ def _machine_page(dashboard, api, machine, query="", selected=None, catalog=True
         if a["code"] not in mapped
     ]
     state = machine["automation"]["state"]
-    context.update(
-        state_name=STATES[state],
-        workflow=MODES[machine["mode"]],
-        revoked=state == "revoked",
-    )
+    context["revoked"] = state == "revoked"
     if not dashboard["permissions"]["approve"] or state == "revoked" or not catalog:
         return context
     if selected is None:
@@ -168,83 +156,69 @@ def _choices(post):
     return choices
 
 
-def _review(
-    request, dashboard, api, machine, selected, overrides, query, specimens=None
-):
-    specimens = specimens or {}
-    payload = {
-        "activities": [{"id": a["id"], "slug": a["slug"]} for a in selected],
+def _payload(state):
+    """What the operator has picked, as the API previews and saves it."""
+    return {
+        "activities": [{"id": a["id"], "slug": a["slug"]} for a in state["selected"]],
         "overrides": [
             {
                 "definition_id": key.partition("|")[0],
                 "component_code": key.partition("|")[2],
                 "source_code": value,
             }
-            for key, value in overrides.items()
-            if value
+            for key, value in state["picks"].items()
+            if value and not key.startswith("specimen|")
         ],
         "specimens": [
-            {"care_code": care, "specimen": value}
-            for care, value in specimens.items()
-            if value
+            {"care_code": key.removeprefix("specimen|"), "specimen": value}
+            for key, value in state["picks"].items()
+            if value and key.startswith("specimen|")
         ],
     }
-    plan = api("lc-activity-preview", method="POST", data=payload, pk=machine["id"])
+
+
+def _review(request, dashboard, api, machine, state):
+    plan = api.post("lc-activity-preview", pk=machine["id"], data=_payload(state))
     # With one machine specimen there is nothing to choose: use it and preview again.
     only = plan["specimen_options"]
     unset = {
-        spec["type"]
+        "specimen|" + spec["type"]
         for panel in plan["activities"]
         for spec in panel["specimens"]
-        if spec["choosable"] and not spec["machine"] and spec["type"] not in specimens
-    }
+        if spec["choosable"] and not spec["machine"]
+    } - state["picks"].keys()
     if len(only) == 1 and unset:
-        specimens = {**specimens, **dict.fromkeys(unset, only[0])}
-        payload["specimens"] += [
-            {"care_code": care, "specimen": only[0]} for care in sorted(unset)
-        ]
-        plan = api("lc-activity-preview", method="POST", data=payload, pk=machine["id"])
+        state["picks"].update(dict.fromkeys(unset, only[0]))
+        plan = api.post("lc-activity-preview", pk=machine["id"], data=_payload(state))
     choices = {}
     shown = {}
     for panel in plan["activities"]:
         for spec in panel["specimens"]:
             if spec["choosable"]:
-                current = specimens.get(spec["type"]) or next(iter(spec["machine"]), "")
-                spec["chosen"] = current
-                choices["specimen|" + spec["type"]] = current
+                key = "specimen|" + spec["type"]
+                spec["chosen"] = state["picks"].get(key) or next(
+                    iter(spec["machine"]), ""
+                )
+                choices[key] = spec["chosen"]
         for row in panel["observations"]:
-            row["status_name"] = MAPPING_STATES[row["status"]]
             if row.get("reason"):
                 shown[row["title"] + " — " + row["reason"]] = row["title"]
             # Every row can be marked as not sent by this machine.
             choices[row["key"]] = row["source_code"] or ""
     # The row already shows its reason; the summary only names it.
     plan["blockers"] = [shown.get(b, b) for b in plan["blockers"]]
-    review = {
-        "user": str(request.user.pk),
-        "machine": str(machine["id"]),
-        "selected": selected,
-        "payload": payload,
-        "choices": choices,
-        "token": plan["preview_token"],
-        "revision": plan["expected_revision"],
-        "query": query,
-        # Anything the approver should look at before saving: blockers or row notes.
-        "blocked": bool(plan["blockers"]),
-        "flagged": bool(plan["blockers"])
-        or any(
-            row.get("reason")
-            for panel in plan["activities"]
-            for row in panel["observations"]
-        ),
-    }
-    context = _machine_page(dashboard, api, machine, query, selected, catalog=False)
-    context.update(
-        plan=plan,
-        manual=MANUAL,
-        selection=selected,
-        review_state=_stamp(review, "machine-review"),
+    state.update(
+        user=str(request.user.pk),
+        machine=str(machine["id"]),
+        choices=choices,
+        token=plan["preview_token"],
+        revision=plan["expected_revision"],
+        blocked=bool(plan["blockers"]),
     )
+    context = _machine_page(
+        dashboard, api, machine, state["query"], state["selected"], catalog=False
+    )
+    context.update(plan=plan, manual=MANUAL, review_state=_stamp(state, "setup-review"))
     return context
 
 
@@ -277,17 +251,16 @@ def _machine_action(request, dashboard, api):
             and machine["automation"]["state"] != "legacy"
         ):
             _fail("Choose at least one CARE test for this analyzer.")
-        return _review(request, dashboard, api, machine, selected, {}, query)
-    if op not in {"review-changes", "save-setup", "edit-selection"}:
-        _fail("Choose a machine setup action.")
-    state = _unstamp(post.get("review_state", ""), "machine-review")
+        state = {"selected": selected, "picks": {}, "query": query}
+        return _review(request, dashboard, api, machine, state)
+    state = _unstamp(post.get("review_state", ""), "setup-review")
     if state["user"] != str(request.user.pk) or state["machine"] != str(machine["id"]):
         _fail("Review the selected machine with the current operator account.")
     choices = _choices(post)
+    changed = choices != state["choices"]
     # The API recognizes an exact approval replay after a successful write.
     # A fresh review may only be constructed from the currently displayed revision.
-    unchanged_save = op == "save-setup" and choices == state["choices"]
-    if not unchanged_save and revision != state["revision"]:
+    if (changed or op == "edit-selection") and revision != state["revision"]:
         raise ConsoleError(
             409,
             "The machine configuration changed. Load the latest setup before continuing.",
@@ -299,43 +272,15 @@ def _machine_action(request, dashboard, api):
     if set(choices) != set(state["choices"]):
         _fail("Reload the complete mapping review.")
     # A save on a blocked review re-checks it rather than failing at the API.
-    if (
-        op == "review-changes"
-        or choices != state["choices"]
-        or (op == "save-setup" and state.get("blocked"))
-    ):
-        overrides = {
-            row_key(o["definition_id"], o.get("component_code", "")): o["source_code"]
-            for o in state["payload"]["overrides"]
-        }
-        specimens = {
-            o["care_code"]: o["specimen"] for o in state["payload"].get("specimens", [])
-        }
-        for key, value in choices.items():
-            if value == state["choices"][key]:
-                continue
-            if key.startswith("specimen|"):
-                specimens[key.removeprefix("specimen|")] = value
-            else:
-                overrides[key] = value
-        context = _review(
-            request,
-            dashboard,
-            api,
-            machine,
-            state["selected"],
-            overrides,
-            state["query"],
-            specimens,
+    if changed or state["blocked"]:
+        state["picks"].update(choices.items() - state["choices"].items())
+        context = _review(request, dashboard, api, machine, state)
+        # A change that checks out clean saves in the same click.
+        if state["selected"] and not state["blocked"]:
+            return _approve(api, machine, state)
+        context["setup_notice"] = (
+            "Your changes were checked. Look over the notes below, then save again."
         )
-        if op == "save-setup":
-            fresh = _unstamp(context["review_state"], "machine-review")
-            # A change that checks out clean saves in the same click.
-            if fresh["selected"] and not fresh["flagged"]:
-                return _approve(api, machine, fresh)
-            context["setup_notice"] = (
-                "Your changes were checked. Look over the notes below, then save again."
-            )
         return context
     if not state["selected"] and post.get("confirm_release") != "yes":
         _fail("Confirm removing all tests before saving.")
@@ -343,12 +288,11 @@ def _machine_action(request, dashboard, api):
 
 
 def _approve(api, machine, state):
-    api(
+    api.post(
         "lc-activity-approve",
-        method="POST",
         pk=machine["id"],
         data={
-            **state["payload"],
+            **_payload(state),
             "expected_revision": state["revision"],
             "preview_token": state["token"],
         },
@@ -377,14 +321,11 @@ def _step(machine):
 
 
 def _overview(dashboard, api):
-    models = {i: _profile(i)["model"] for i in PROFILE_IDS}
     return {
         "analyzers": [
             {
                 **d,
-                "model": models.get(d["profile"], d["profile"]),
                 "state_name": STATES[d["automation"]["state"]],
-                "live": d["status"] != "draft",
                 "next": STEPS[_step(d) - 1],
                 "url": api.url(machine=d["id"]),
             }
@@ -450,23 +391,17 @@ def _facility_page(dashboard, api, params, catalog=True, step=None):
     if not machine:
         profile = _profile(params.get("profile") or PROFILE_IDS[0])
         caps = profile["capabilities"]
+        modes = [
+            (key, label, caps[key]["evidence"] == "draft")
+            for key, label in MODES.items()
+            if caps[key]["supported"]
+        ]
         context.update(
             profile=profile,
             profiles=[_profile(i) for i in PROFILE_IDS],
-            modes=[
-                (key, label, caps[key]["evidence"] == "draft")
-                for key, label in MODES.items()
-                if caps[key]["supported"]
-            ],
+            modes=modes,
             # A draft workflow can never go live, so start on one that can.
-            default_mode=next(
-                (
-                    k
-                    for k in MODES
-                    if caps[k]["supported"] and caps[k]["evidence"] != "draft"
-                ),
-                "",
-            ),
+            default_mode=next((key for key, _, draft in modes if not draft), ""),
         )
         return context
     model = _profile(machine["profile"])
@@ -474,15 +409,9 @@ def _facility_page(dashboard, api, params, catalog=True, step=None):
     context.update(
         _machine_page(dashboard, api, machine, query, catalog=catalog and step == 3)
     )
+    gateway_names = {str(g["id"]): g["name"] for g in dashboard["gateways"]}
     context.update(
-        gateway_name=next(
-            (
-                g["name"]
-                for g in dashboard["gateways"]
-                if str(g["id"]) == str(machine["gateway_id"])
-            ),
-            "",
-        ),
+        gateway_name=gateway_names.get(str(machine["gateway_id"])),
         test_receipts=[
             r
             for r in dashboard["receipts"]
@@ -503,20 +432,13 @@ def _facility_page(dashboard, api, params, catalog=True, step=None):
 
 
 def _settings_page(dashboard, connect=False):
-    models = {i: _profile(i)["model"] for i in PROFILE_IDS}
     holds: dict[str, dict[str, Any]] = {}
     for d in dashboard["devices"]:
         hold = holds.setdefault(
             d["profile"],
-            {
-                "id": d["profile"],
-                "model": models.get(d["profile"], d["profile"]),
-                "names": [],
-                "paused": False,
-            },
+            {"id": d["profile"], "names": [], "paused": d["profile_paused"]},
         )
         hold["names"].append(d["name"])
-        hold["paused"] |= bool(d["profile_paused"])
     return {
         "connect": connect,
         "holds": list(holds.values()),
@@ -560,17 +482,12 @@ def _facility_action(request, dashboard, api):
             post.get("machine"),
             "Choose a machine at this facility.",
         )
-        api(
-            "lc-ignore",
-            method="POST",
-            pk=machine["id"],
-            data={"codes": post.getlist("ignore")},
-        )
+        api.post("lc-ignore", pk=machine["id"], data={"codes": post.getlist("ignore")})
         return api.redirect(
             "Ignored analyzer tests saved.", machine=machine["id"], step=3
         )
     if op == "enroll":
-        issue = api("lc-enroll", method="POST", data={"name": post.get("name", "")})
+        issue = api.post("lc-enroll", data={"name": post.get("name", "")})
         return {"issued": issue}
     if op in {"rotate", "revoke", "confirm-rotate", "confirm-revoke"}:
         gateway = _find(
@@ -584,14 +501,13 @@ def _facility_action(request, dashboard, api):
                 "gateway_operation": op,
             }
         action_name = op.removeprefix("confirm-")
-        result = api("lc-" + action_name, method="POST", pk=gateway["id"], data={})
+        result = api.post("lc-" + action_name, pk=gateway["id"])
         if action_name == "rotate":
             return {"issued": result}
         return api.redirect("Lab PC disconnected.")
     if op == "order-locations":
-        api(
+        api.post(
             "lc-order-locations",
-            method="POST",
             data={
                 "locations": post.getlist("location"),
                 "encounters": [
@@ -619,9 +535,8 @@ def _facility_action(request, dashboard, api):
         )
         if mode == "push":
             connection["push_address"] = post.get("push_address", "")
-        device = api(
+        device = api.post(
             "lc-devices",
-            method="POST",
             data={
                 "gateway_id": post.get("gateway"),
                 "name": post.get("name", ""),
@@ -638,12 +553,7 @@ def _facility_action(request, dashboard, api):
     if op == "profile-hold":
         profile = _profile(post.get("profile"))
         value = _hold(post)
-        api(
-            "lc-profile-pause",
-            method="POST",
-            profile=profile["id"],
-            data={"paused": value},
-        )
+        api.post("lc-profile-pause", profile=profile["id"], data={"paused": value})
         return api.redirect(
             "Model paused at this facility."
             if value
@@ -654,7 +564,7 @@ def _facility_action(request, dashboard, api):
     )
     if op == "machine-hold":
         value = _hold(post)
-        api("lc-pause", method="POST", pk=machine["id"], data={"paused": value})
+        api.post("lc-pause", pk=machine["id"], data={"paused": value})
         return api.redirect(
             "Analyzer paused." if value else "Analyzer resumed.",
             machine=machine["id"],
@@ -663,12 +573,7 @@ def _facility_action(request, dashboard, api):
         connection = {
             key: post[key].strip() for key in ("listen", "peer_ip") if key in post
         }
-        api(
-            "lc-connection",
-            method="POST",
-            pk=machine["id"],
-            data={"connection": connection},
-        )
+        api.post("lc-connection", pk=machine["id"], data={"connection": connection})
         back = post.get("step", "")
         return api.redirect(
             "Connection saved. The lab PC picks it up within a minute.",
@@ -676,9 +581,8 @@ def _facility_action(request, dashboard, api):
             **({"step": back} if back in {"2", "4"} else {}),
         )
     if op == "inspect-receipt":
-        api(
+        api.post(
             "lc-commission",
-            method="POST",
             pk=machine["id"],
             data={
                 "barcode": post.get("barcode", ""),
@@ -703,12 +607,7 @@ def _facility_action(request, dashboard, api):
             "Choose a result from this analyzer.",
         )
         sample_id = post.get("sample_id", "").strip()
-        api(
-            "lc-test-copy",
-            method="POST",
-            pk=receipt["id"],
-            data={"sample_id": sample_id},
-        )
+        api.post("lc-test-copy", pk=receipt["id"], data={"sample_id": sample_id})
         return api.redirect(
             f"Test copy sent to CARE sample {sample_id}. It shows in CARE within a minute.",
             machine=machine["id"],
@@ -724,14 +623,12 @@ def _facility_action(request, dashboard, api):
                 _fail("Attach the signed sign-off sheet (up to 10 MB).")
             if post.get("attest") != "yes":
                 _fail("Confirm that you signed off this analyzer.")
-            digest = hashlib.sha256()
-            for chunk in signoff.chunks():
-                digest.update(chunk)
-            evidence = {
+            digest = hashlib.file_digest(signoff, "sha256").hexdigest()
+            payload["evidence"] = {
                 "host_mode": MODES[machine["mode"]],
                 "date": timezone.localdate().isoformat(),
-                "record": "urn:sha256:" + digest.hexdigest(),
-                "sha256": digest.hexdigest(),
+                "record": "urn:sha256:" + digest,
+                "sha256": digest,
                 "model": profile["model"],
                 "firmware": profile["firmware"],
                 "approver": str(operator_identifier(request.user)),
@@ -745,8 +642,7 @@ def _facility_action(request, dashboard, api):
                     for d in _directions(machine, profile)
                 },
             }
-            payload["evidence"] = evidence
-        api("lc-activate", method="POST", pk=machine["id"], data=payload)
+        api.post("lc-activate", pk=machine["id"], data=payload)
         # Step 5 itself says the analyzer is live; no banner on top of it.
         return api.redirect(machine=machine["id"])
     _fail("Choose a facility setup action.")
@@ -817,7 +713,7 @@ def _mapping_action(request, dashboard, api):
             machine["id"]
         ):
             _fail("Review this instrument’s mapping before approval.")
-        api("lc-mappings", method="POST", data=stamp["data"])
+        api.post("lc-mappings", data=stamp["data"])
         return api.redirect("Mapping revision approved.", machine=machine["id"])
     if post.get("action") != "review-mapping":
         _fail("Choose a mapping approval action.")

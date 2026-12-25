@@ -10,6 +10,7 @@ from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 
+from . import services
 from .models import Device
 from .operators import operator_scope, tenant
 
@@ -54,4 +55,10 @@ def locked_device(facility, pk):
         pk=pk,
         gateway__tenant=tenant(),
         gateway__facility_id=facility,
+    )
+
+
+def audit_device(request, device, action, subject, **details):
+    services.audit(
+        device.gateway, action, subject, device=device, actor=request.user, **details
     )

@@ -47,7 +47,18 @@ PY
     case "$action" in
       test)
         uv pip install --python "$LC_ROOT/.standalone-venv/bin/python" types-requests==2.33.0.20261030
-        python scripts/standalone_verify.py
+        areas=(standalone lc_server deploy/standalone tests/standalone_acceptance scripts/standalone_*.py tests/test_standalone*.py)
+        uvx --from ruff==0.14.14 ruff format --check "${areas[@]}"
+        uvx --from ruff==0.14.14 ruff check "${areas[@]}"
+        python scripts/standalone_openapi.py --check
+        python -m django makemigrations --check --dry-run
+        python -m django test tests --pattern='test_standalone*.py' --keepdb --noinput
+        python -m unittest discover -s tests/protocol
+        (cd agent && test -z "$(gofmt -l .)" && go vet ./... && go test -race -count=1 ./...)
+        uv build --wheel --out-dir dist
+        python scripts/standalone_wheel.py
+        uvx --from mypy==1.19.1 mypy --python-executable "$(command -v python)" --ignore-missing-imports \
+          --explicit-package-bases --follow-imports=skip --check-untyped-defs "${areas[@]}"
         ;;
       schema) python scripts/standalone_openapi.py --check ;;
       acceptance)

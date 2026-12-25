@@ -11,7 +11,7 @@
     <dt>Analyzer result status</dt><dd>{{ case.source_status }}</dd>
     <dt>Reference range and flag</dt><dd>{{ case.source.reference_range|default:"—" }} · {{ case.source.flags|default:"—" }}</dd>
     <dt>Analyzer time</dt><dd>{{ case.source.instrument_time|display_time }}</dd>
-    <dt>Analyzer model</dt><dd>{{ case.profile }}</dd>
+    <dt>Analyzer model</dt><dd>{{ case.profile|analyzer_model }}</dd>
     {% if case.assignment_id %}<dt>Worklist sample</dt><dd>{{ case.accession|default:"Sample ID unavailable" }} · order v{{ case.version }}</dd>{% endif %}
     {% if case.mapping_id %}<dt>Approved test match</dt><dd>{% if case.mapping_version %}Version {{ case.mapping_version }}{% else %}Recorded{% endif %}</dd>{% endif %}
   </dl>

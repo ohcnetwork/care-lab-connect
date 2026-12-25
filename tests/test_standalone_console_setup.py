@@ -1,7 +1,6 @@
 """Scoped and replay-safe mapping/release confirmations through the real HTML forms."""
 
 import os
-from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -239,16 +238,9 @@ class ComponentSetupFormTests(SetupActivities, APITestCase):
             name: assay
             for name, (_, _, assay, _) in zip(names, self.PARTS, strict=True)
         }
-        changed = post(
-            action="review-changes",
-            review_state=review.context["review_state"],
-            **{f"assay_{self.wbc['id']}": "WBC"},
-            **choices,
-        )
-        self.assertEqual(changed.context["plan"]["blockers"], [])
         saved = post(
             action="save-setup",
-            review_state=changed.context["review_state"],
+            review_state=review.context["review_state"],
             **{f"assay_{self.wbc['id']}": "WBC"},
             **choices,
         )
@@ -312,35 +304,8 @@ class TestCopyTests(SetupActivities, APITransactionTestCase):
             status="commissioning",
             metadata={"preview": {"accession": "AC4471"}},
         )
-        location = str(uuid4())
-        encounter = {
-            "id": str(uuid4()),
-            "facility": {"id": ACTIVITY_FACILITY},
-            "patient": {"id": str(uuid4())},
-        }
-        self.tube = {
-            "id": str(uuid4()),
-            "accession_identifier": self.SAMPLE,
-            "status": "available",
-            "received_time": "2026-12-08T09:00:00+05:30",
-            "specimen_type": {"system": "urn:test:specimens", "code": "SER"},
-            "specimen_definition": {"id": self.specimen["id"]},
-        }
-        self.orders = {
-            panel["slug"]: {
-                "id": str(uuid4()),
-                "status": "active",
-                "intent": "order",
-                "activity_definition": {"id": panel["id"]},
-                "created_date": "2026-12-08T08:00:00+05:30",
-                "modified_date": "2026-12-08T08:00:00+05:30",
-                "locations": [{"id": location}],
-                "specimens": [self.tube],
-                "diagnostic_reports": [],
-                "encounter": encounter,
-            }
-            for panel in (lft, kft)
-        }
+        orders = self.stock_care(self.SAMPLE, lft, kft)
+        self.orders = dict(zip(("lft", "kft"), orders, strict=True))
         TubeLink.objects.create(
             facility_id=ACTIVITY_FACILITY,
             specimen_id=self.tube["id"],
@@ -348,73 +313,6 @@ class TestCopyTests(SetupActivities, APITransactionTestCase):
             accession=self.SAMPLE,
             approved_by=self.actor,
         )
-        self.reports: list[dict[str, Any]] = []
-        by_id = {o["id"]: o for o in self.orders.values()}
-        slugs = {d["slug"]: d for d in (self.alt, self.crea)}
-        remote = self.remote
-        remote.facility, remote.username = ACTIVITY_FACILITY, "bridge"
-        remote.label.side_effect = lambda code: (
-            ("found", (self.orders["lft"], self.tube))
-            if code == self.SAMPLE
-            else ("missing", None)
-        )
-        remote.order.side_effect = lambda pk: by_id.get(str(pk))
-        remote.panel.side_effect = lambda order: next(
-            p for p in (lft, kft) if p["id"] == order["activity_definition"]["id"]
-        )
-        remote.reports.side_effect = lambda patient, order_id: [
-            {k: r[k] for k in ("id", "status", "note", "modified_date")}
-            for r in self.reports
-            if r["service_request"]["id"] == str(order_id)
-        ]
-        remote.report.side_effect = lambda patient, pk: next(
-            (r for r in self.reports if r["id"] == str(pk)), None
-        )
-
-        def create_report(patient, body):
-            self.reports.append(
-                {
-                    "id": str(uuid4()),
-                    "status": body["status"],
-                    "note": body["note"],
-                    "modified_date": "2026-12-08T09:10:00+05:30",
-                    "service_request": {"id": body["service_request"]},
-                    "encounter": encounter,
-                    "created_by": {"username": "bridge"},
-                    "observations": [],
-                }
-            )
-            # CARE lists each report on its order.
-            by_id[body["service_request"]]["diagnostic_reports"].append(
-                {
-                    k: self.reports[-1][k]
-                    for k in ("id", "status", "note", "modified_date")
-                }
-            )
-            return self.reports[-1]
-
-        def write_observations(patient, report, bodies):
-            target = next(r for r in self.reports if r["id"] == str(report))
-            for body in bodies:
-                target["observations"].append(
-                    {
-                        **body["observation"],
-                        "id": str(uuid4()),
-                        "observation_definition": {
-                            "id": slugs[body["observation_definition"]]["id"]
-                        },
-                        "created_by": {"username": "bridge"},
-                        "updated_by": {"username": "bridge"},
-                    }
-                )
-            return True
-
-        remote.create_report.side_effect = create_report
-        remote.write_observations.side_effect = write_observations
-        self.enterContext(
-            patch("standalone.clinical_results.scoped", return_value=remote)
-        )
-        self.enterContext(patch.dict(os.environ, {"CARE_LOCATION_IDS": location}))
         self.url = f"/facilities/{ACTIVITY_FACILITY}?tab=facility-setup&machine={self.device.pk}&step=4"
         self.browser = Client(enforce_csrf_checks=True)
         self.browser.force_login(self.actor)

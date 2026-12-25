@@ -192,11 +192,16 @@ def activity_slugs(device):
 
 
 def _binding(device, panel):
+    """The saved approval of this panel, unless CARE has changed the panel since."""
     if not panel or not panel.get("id") or not device.activity_revision:
         return None
     return (
         current_bindings(device)
-        .filter(activity_id=panel["id"], slug=panel.get("slug"))
+        .filter(
+            activity_id=panel["id"],
+            slug=panel.get("slug"),
+            fingerprint=panel_fingerprint(panel),
+        )
         .first()
     )
 
@@ -211,21 +216,13 @@ def activity_evidence(device, panel):
             return None
         return "legacy"
     binding = _binding(device, panel)
-    return (
-        str(binding.pk)
-        if binding and binding.fingerprint == panel_fingerprint(panel)
-        else None
-    )
-
-
-def activity_allows(device, panel):
-    return activity_evidence(device, panel) is not None
+    return str(binding.pk) if binding else None
 
 
 def manual_definitions(device, panel):
     """CARE definitions the operator marked as entered in CARE, not sent by this machine."""
-    binding = _binding(device, panel) if device.activity_revision else None
-    if not binding or binding.fingerprint != panel_fingerprint(panel):
+    binding = _binding(device, panel)
+    if not binding:
         return set()
     marked = {k.partition("|")[0] for k, a in binding.assays.items() if a.get("manual")}
     sent = {
@@ -238,15 +235,13 @@ def activity_mapping_ids(device, panel, definition_id):
     if device.activity_revision is None:
         return None
     binding = _binding(device, panel)
-    if binding and binding.fingerprint == panel_fingerprint(panel):
-        did = str(definition_id)
-        return [
-            mapping_id
-            for key, assay in binding.assays.items()
-            if key == did or key.startswith(did + "|")
-            for mapping_id in assay.get("mapping_ids", [])
-        ]
-    return []
+    did = str(definition_id)
+    return [
+        mapping_id
+        for key, assay in (binding.assays if binding else {}).items()
+        if key == did or key.startswith(did + "|")
+        for mapping_id in assay.get("mapping_ids", [])
+    ]
 
 
 def _summary(row):
@@ -508,9 +503,7 @@ def _plan(device, data, user):
                 observations.append(row)
                 if row["status"] in {"select", "conflict"}:
                     blockers.append(row["title"] + " — " + row["reason"])
-                elif row["status"] == "manual":
-                    pass
-                else:
+                elif row["status"] != "manual":
                     code = row["source_code"]
                     if code in targets and targets[code] != key:
                         blockers.append(

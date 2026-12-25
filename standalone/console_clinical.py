@@ -6,26 +6,10 @@ from uuid import UUID
 
 from django.conf import settings
 
-from labconnect.protocol import ProtocolError, get_profile
-
 from .clinical_views import rows as clinical_rows
 from .console import ConsoleError
 from .models import Assignment, Mapping
-from .operators import tenant
 
-STATUS = {
-    "available": "Available",
-    "claimed": "Picked up by lab PC",
-    "sent": "Offered to analyzer",
-    "transmitting": "Sending to analyzer",
-    "acknowledged": "Analyzer accepted",
-    "unknown": "Outcome unknown",
-    "reconciliation": "Needs checking at the bench",
-    "reconciled": "Bench outcome confirmed",
-    "completed": "Completed",
-    "rejected": "Analyzer rejected",
-    "canceled": "Canceled",
-}
 SOURCE_STATUS = {
     "P": "Preliminary (P)",
     "F": "Final from analyzer (F)",
@@ -73,13 +57,6 @@ def report_link(origin, facility, patient, report):
     return f"{origin}/facility/{facility}/patient/{identifier(patient)}/diagnostic_reports/{identifier(report)}"
 
 
-def analyzer_model(profile):
-    try:
-        return get_profile(profile)["model"]
-    except ProtocolError:
-        return profile
-
-
 def mapping_versions(ids):
     ids = [i for i in ids if i and i != "None"]
     return {
@@ -119,28 +96,15 @@ def work_context(dashboard, api, *, search="", instrument=""):
         ):
             continue
         device = devices.get(device_id, {})
-        assays = item["assays"]
-        requests = [
-            item["service_request_id"],
-            *[a.get("service_request_id") for a in assays if isinstance(a, dict)],
-        ]
-        order_urls = [
-            f"{origin}/facility/{facility}/service_requests/{identifier(v)}"
-            for v in dict.fromkeys(requests)
-            if origin and v
-        ]
         result.append(
             {
                 **item,
                 "instrument": device.get("name", "Analyzer unavailable"),
-                "assay_codes": [
-                    a.get("code", "") if isinstance(a, dict) else a for a in assays
-                ],
-                "order_urls": order_urls,
+                "assay_codes": [a["code"] for a in item["assays"]],
+                "order_url": f"{origin}/facility/{facility}/service_requests/{item['service_request_id']}"
+                if origin
+                else "",
                 "reports": list(reports.get(str(item["id"]), {}).values()),
-                "status_label": STATUS.get(
-                    item["status"], item["status"].replace("_", " ").capitalize()
-                ),
                 "can_send": dashboard["permissions"]["review"]
                 and item["status"] == "available"
                 and "push" in device.get("capabilities", [])
@@ -254,9 +218,8 @@ def batch_decision(dashboard, api, params, posted):
     done, changed, stopped = 0, [], ""
     for analyte, digest in zip(ids, digests):
         try:
-            api(
+            api.post(
                 "standalone-clinical-decision",
-                method="POST",
                 analyte_id=analyte,
                 data={
                     "action": decision,
@@ -292,11 +255,9 @@ def case_context(api, candidate):
         if source.get("value") not in (None, "")
         else "Missing"
     )
-    case["profile"] = analyzer_model(case["profile"])
-    if case["mapping_id"]:
-        case["mapping_version"] = mapping_versions([case["mapping_id"]]).get(
-            case["mapping_id"]
-        )
+    case["mapping_version"] = mapping_versions([case["mapping_id"]]).get(
+        case["mapping_id"]
+    )
     # A held result may point at a manual or signed native observation whose
     # report does not appear among the dashboard's successfully posted results.
     references = (
@@ -341,28 +302,12 @@ def issue_context(dashboard, value):
         raise ConsoleError(
             409, "Open Clinical review to record a decision about this result."
         )
-    assignment_status = next(
-        (
-            r["status"]
-            for r in dashboard["assignments"]
-            if str(r["id"]) == str(issue["assignment_id"])
-        ),
-        None,
-    )
-    if issue["assignment_id"] and assignment_status is None:
-        # An open exception can outlive the dashboard's recent assignment list.
-        assignment_status = (
-            Assignment.objects.filter(
-                pk=issue["assignment_id"],
-                device__gateway__facility_id=settings.LABCONNECT_FACILITY_ID,
-                device__gateway__tenant=tenant(),
-            )
-            .values_list("status", flat=True)
-            .first()
-        )
     return {
         "issue": issue,
-        "uncertain_issue": assignment_status in UNCERTAIN,
+        # Not from the dashboard: an open issue can outlive its recent assignment list.
+        "uncertain_issue": Assignment.objects.filter(
+            pk=issue["assignment_id"], status__in=UNCERTAIN
+        ).exists(),
         "issue_instrument": bench_names(dashboard).get(
             str(issue["device_id"]), "Analyzer unavailable"
         ),
@@ -382,10 +327,8 @@ def page_context(request, tab, dashboard, api):
 
 
 def find_tube(api, posted):
-    tube = api(
-        "standalone-clinical-tube",
-        method="POST",
-        data={"accession": posted.get("accession", "")},
+    tube = api.post(
+        "standalone-clinical-tube", data={"accession": posted.get("accession", "")}
     )
     if expected := posted.get("specimen_id"):
         if str(tube["specimen_id"]) != identifier(expected):
@@ -394,6 +337,16 @@ def find_tube(api, posted):
                 "This barcode now points to a different sample. Scan the tube again.",
             )
     return tube
+
+
+def routing_devices(dashboard):
+    return [
+        d
+        for d in dashboard["devices"]
+        if not d["paused"]
+        and d["status"] != "draft"
+        and d["automation"]["state"] != "revoked"
+    ]
 
 
 def tube_context(api, posted, dashboard):
@@ -426,13 +379,7 @@ def tube_context(api, posted, dashboard):
         "tube_orders": orders,
         "selected_order": selected,
         "tube_assays": assays,
-        "routing_devices": [
-            d
-            for d in dashboard["devices"]
-            if not d["paused"]
-            and d["status"] != "draft"
-            and (d.get("automation") or {}).get("state") != "revoked"
-        ],
+        "routing_devices": routing_devices(dashboard),
     }
 
 
@@ -447,9 +394,8 @@ def action(request, tab, dashboard, api):
                 **case_context(api, posted.get("analyte_id")),
             }
         if name == "case-decision":
-            api(
+            api.post(
                 "standalone-clinical-decision",
-                method="POST",
                 analyte_id=identifier(posted.get("analyte_id")),
                 data={
                     "action": posted.get("decision", ""),
@@ -461,9 +407,8 @@ def action(request, tab, dashboard, api):
                 dashboard, api, request.GET, "Clinical review decision recorded."
             )
         if name == "sample-retry":
-            outcome = api(
+            outcome = api.post(
                 "standalone-clinical-sample-retry",
-                method="POST",
                 device_id=identifier(request.GET.get("machine")),
                 data={"accession": request.GET.get("sample", "")},
             )
@@ -503,15 +448,11 @@ def action(request, tab, dashboard, api):
                     definition_id=identifier(posted.get("definition_id")),
                     device_id=identifier(posted.get("device_id")),
                 )
-                if not any(
-                    str(d["id"]) == data["device_id"]
-                    and not d["paused"]
-                    and d["status"] != "draft"
-                    and (d.get("automation") or {}).get("state") != "revoked"
-                    for d in dashboard["devices"]
-                ):
+                if data["device_id"] not in [
+                    str(d["id"]) for d in routing_devices(dashboard)
+                ]:
                     raise ConsoleError(409, "Choose an active analyzer.")
-        api("standalone-clinical-association", method="POST", kind=name, data=data)
+        api.post("standalone-clinical-association", kind=name, data=data)
         return api.redirect(
             {
                 "aliases": "Short barcode approved.",
@@ -524,7 +465,6 @@ def action(request, tab, dashboard, api):
         rows = api("standalone-clinical-provenance", query={"report": report})
         versions = mapping_versions([r["mapping_id"] for r in rows])
         for row in rows:
-            row["profile"] = analyzer_model(row["profile"])
             row["mapping_version"] = versions.get(row["mapping_id"])
             row["source_status"] = SOURCE_STATUS.get(
                 row["source"].get("status"), row["source"].get("status", "")
@@ -540,9 +480,8 @@ def action(request, tab, dashboard, api):
         current = issue_context(dashboard, issue)
         if name == "review-issue":
             return {**work_context(dashboard, api), **current}
-        api(
+        api.post(
             "lc-resolve",
-            method="POST",
             pk=issue,
             data={
                 "reason": posted.get("reason", ""),
@@ -561,13 +500,8 @@ def action(request, tab, dashboard, api):
         if name == "prepare-rerun":
             return {**context, "repeat_work": work}
         if name == "rerun":
-            api(
-                "lc-rerun",
-                method="POST",
-                pk=pk,
-                data={"reason": posted.get("reason", "")},
-            )
+            api.post("lc-rerun", pk=pk, data={"reason": posted.get("reason", "")})
             return api.redirect("A separate rerun was authorized.")
-        api("lc-send", method="POST", pk=pk, data={})
+        api.post("lc-send", pk=pk)
         return api.redirect("Order queued for the analyzer.")
     raise ConsoleError(400, "Unknown worklist action.")

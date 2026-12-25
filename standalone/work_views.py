@@ -14,7 +14,7 @@ from labconnect import inputs
 from labconnect.protocol import ProtocolError, deidentified_copy
 
 from . import clinical, services
-from .http import digest, encoded, locked_device, operation, validated
+from .http import audit_device, digest, encoded, locked_device, operation, validated
 from .models import Assignment, Device, Issue, Receipt
 from .operators import operator_identifier, tenant
 
@@ -43,7 +43,7 @@ def fresh_work(facility, pk):
     device = locked_device(facility, stub.device_id)
     clinical.sync_device(device, accession=stub.accession)
     item = Assignment.objects.select_for_update(no_key=True).get(pk=pk)
-    if not services.active(device) or not services.eligible_now(item):
+    if not services.active(device):
         raise services.Conflict("Check instrument activation and order freshness.")
     return device, item
 
@@ -58,14 +58,7 @@ def send(request, facility, pk):
         )
     item.mode = "push"
     item.save(update_fields=["mode"])
-    services.audit(
-        device.gateway,
-        "send",
-        item.id,
-        device=device,
-        actor=request.user,
-        revision=item.revision,
-    )
+    audit_device(request, device, "send", item.id, revision=item.revision)
     return Response({"id": item.id, "status": item.status, "mode": item.mode})
 
 
@@ -94,14 +87,8 @@ def rerun(request, facility, pk):
         assays=item.assays,
     )
     services.save_revision(item, True)
-    services.audit(
-        device.gateway,
-        "rerun",
-        item.id,
-        device=device,
-        actor=request.user,
-        revision=item.revision,
-        reason=data["reason"],
+    audit_device(
+        request, device, "rerun", item.id, revision=item.revision, reason=data["reason"]
     )
     return Response({"id": item.id, "status": item.status, "mode": item.mode})
 
@@ -139,12 +126,11 @@ def resolve(request, facility, pk):
     issue.open = False
     issue.resolution = data["reason"]
     issue.save()
-    services.audit(
-        device.gateway,
+    audit_device(
+        request,
+        device,
         "issue_resolved",
         issue.id,
-        device=device,
-        actor=request.user,
         disposition=data["disposition"],
         reason=data["reason"],
     )
@@ -159,13 +145,7 @@ def raw(request, facility, pk):
         device__gateway__facility_id=facility,
         device__gateway__tenant=tenant(),
     )
-    services.audit(
-        item.device.gateway,
-        "raw_evidence_read",
-        item.id,
-        actor=request.user,
-        device=item.device,
-    )
+    audit_device(request, item.device, "raw_evidence_read", item.id)
     return Response(
         {
             "receipt_id": item.id,
@@ -224,12 +204,11 @@ def test_copy(request, facility, pk):
             "operator": str(operator_identifier(request.user)),
         },
     )
-    services.audit(
-        device.gateway,
+    audit_device(
+        request,
+        device,
         "test_copy_sent",
         copy.id,
-        device=device,
-        actor=request.user,
         source_receipt=str(source.id),
         sample_id=sample_id,
     )
