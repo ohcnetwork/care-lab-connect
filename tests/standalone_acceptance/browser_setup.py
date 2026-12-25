@@ -15,9 +15,10 @@ from tests.standalone_acceptance.transport import Agent, Relay
 
 def machine_setup(page, seed, shot):
     fixture = seed["setup_devices"]["cbc"]
-    page.goto(
+    tests = (
         page.url.split("?")[0] + f"?tab=facility-setup&machine={fixture['id']}&step=3"
     )
+    page.goto(tests)
     search = page.get_by_label("Find CARE tests", exact=True)
     search.fill("Synthetic CBC panel")
     page.get_by_role("button", name="Search", exact=True).click()
@@ -45,7 +46,7 @@ def machine_setup(page, seed, shot):
     page.get_by_role("button", name="Save tests", exact=True).click()
     expect(page.get_by_text("Test names and units saved.", exact=True)).to_be_visible()
     shot("machine-saved", page)
-    page.reload()
+    page.goto(tests)
     expect(
         page.get_by_role("checkbox", name=re.compile("Synthetic CBC panel"))
     ).to_be_checked()
