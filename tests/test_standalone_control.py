@@ -26,13 +26,13 @@ from labconnect.protocol import get_profile
 from labconnect.site_config import main as site_config
 from standalone import services
 from standalone.models import (
+    ActivityBinding,
     Assignment,
     Attempt,
     Audit,
     Device,
     Gateway,
     Issue,
-    Mapping,
     Receipt,
 )
 from standalone.operators import role_names
@@ -184,11 +184,7 @@ class StandaloneControlTests(APITestCase):
         audit = Audit.objects.get(action="raw_evidence_read", subject=receipt_id)
         self.assertEqual(audit.actor, self.operator)
 
-    def test_qualification_requires_both_directions_verified_against_stock_definitions(
-        self,
-    ):
-        # A machine registered before activity selection retains its original workflow.
-        Device.objects.filter(pk=self.device.pk).update(activity_revision=None)
+    def test_activation_requires_a_matching_test_and_selected_activities(self):
         test_run = self.edge_post("receipt", self.envelope()).json()
         path = f"devices/{self.device.pk}/"
         commission = {
@@ -206,54 +202,35 @@ class StandaloneControlTests(APITestCase):
         self.assertEqual({item["code"] for item in preview["analytes"]}, {"WBC", "HGB"})
         self.roles("approve")
 
-        def activate():
-            return self.post(path + "activate/", {"level": "simulated"})
+        def activate(level="simulated"):
+            return self.post(path + "activate/", {"level": level})
 
         self.assertEqual(activate().status_code, 400)
-        definitions = {
+        untested = {"source_code": "PLT", "unit": "10*3/uL", "specimen": "EDTA"}
+        tested = {
             a["code"]: {
-                "id": str(uuid4()),
-                "status": "active",
-                "permitted_unit": {"code": a["unit"]},
+                "source_code": a["code"],
+                "unit": a["unit"],
+                "specimen": "EDTA",
             }
             for a in preview["analytes"]
         }
-        with patch(
-            "standalone.clinical.list_definitions",
-            return_value=list(definitions.values()),
-        ):
-            for direction in ("result", "order"):
-                if direction == "order":
-                    self.assertEqual(activate().status_code, 400)
-                for a in preview["analytes"]:
-                    row = {
-                        "device_id": str(self.device.pk),
-                        "source_code": a["code"],
-                        "direction": direction,
-                        "unit": a["unit"],
-                        "specimen_type": "EDTA",
-                        "coding_system": "urn:ohc:lab-connect:" + self.profile,
-                        "method": "",
-                        "definition_id": definitions[a["code"]]["id"],
-                        "expected_version": 0,
-                    }
-                    self.assertEqual(
-                        self.post(
-                            "mappings/", {**row, "definition_id": str(uuid4())}
-                        ).status_code,
-                        400,
-                    )
-                    approved = self.post("mappings/", row)
-                    self.assertEqual(approved.status_code, 200)
-                    self.assertEqual(
-                        self.post("mappings/", row).json(), approved.json()
-                    )
-        self.assertEqual(Mapping.objects.count(), 4)
+        binding = ActivityBinding.objects.create(
+            device=self.device,
+            activity_id=uuid4(),
+            slug="cbc",
+            title="CBC",
+            fingerprint="f" * 64,
+            assays={**tested, "PLT": untested},
+            revision=1,
+            approved_by=self.operator,
+        )
+        self.assertEqual(activate().status_code, 400)
+        binding.assays = tested
+        binding.save(update_fields=["assays"])
         with override_settings(LABCONNECT_DEMO=False):
             self.assertEqual(activate().status_code, 400)
-        self.assertEqual(
-            self.post(path + "activate/", {"level": "bench_verified"}).status_code, 400
-        )
+        self.assertEqual(activate("bench_verified").status_code, 400)
         self.assertEqual(activate().json()["status"], "simulated")
         self.assertEqual(Audit.objects.get(action="activated").actor, self.operator)
 
@@ -609,7 +586,9 @@ class SiteManifestTests(LiveServerTestCase):
             tenant="control-test", facility_id=FACILITY, name="West"
         )
         config = json.loads(
-            (Path(__file__).parents[1] / "profiles/sites/demo-west.json").read_text()
+            (
+                Path(__file__).parents[1] / "profiles/sites/demo-west-activities.json"
+            ).read_text()
         )
         config.update(facility_id=FACILITY, gateway_id=str(gateway.pk))
         with TemporaryDirectory() as tmp:

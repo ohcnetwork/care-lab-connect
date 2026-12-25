@@ -42,7 +42,6 @@ urlpatterns = [
     facility("profiles/<slug:profile>/pause/", setup.pause_profile, "lc-profile-pause"),
     facility("activities/", setup.activities, "lc-activities"),
     facility("definitions/", setup.definitions, "lc-definitions"),
-    facility("mappings/", setup.add_mapping, "lc-mappings"),
     facility("locations/", setup.locations, "lc-locations"),
     facility("order-locations/", setup.save_order_locations, "lc-order-locations"),
     facility("refresh/", work.refresh, "lc-refresh"),

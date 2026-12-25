@@ -56,12 +56,10 @@ def automation_state(device, activities):
         return "revoked"
     if device.effective_paused:
         return "paused"
-    if device.activity_revision is not None and not activities:
+    if not activities:
         return "needs_activity"
     if device.status == "draft":
         return "commissioning"
-    if device.activity_revision is None:
-        return "legacy"
     return "active"
 
 

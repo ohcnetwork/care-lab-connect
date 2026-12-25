@@ -514,15 +514,13 @@ def _current_work(row, panel, tube, order):
     approval = activity_evidence(work.device, panel) if panel else None
     valid_selection = approval is not None and any(
         a["definition_id"] == str(row.mapping.definition_id)
-        and a.get("activity_approval", "legacy") == approval
+        and a.get("activity_approval") == approval
         for a in work.assays
     )
     if (
         not valid_selection
-        or (
-            approval != "legacy"
-            and (not order_in_scope(order) or not specimen_matches(panel, tube))
-        )
+        or not order_in_scope(order)
+        or not specimen_matches(panel, tube)
         or work.revision != row.revision
         or work.status not in {"available", "sent", "acknowledged", "completed"}
         or work.device.gateway.revoked
@@ -531,21 +529,18 @@ def _current_work(row, panel, tube, order):
         raise NeedsReview(
             "The lab PC, analyzer or worklist entry changed before posting to CARE."
         )
-    if approval != "legacy":
-        targets = [
-            d
-            for d in panel.get("observation_result_requirements") or []
-            if d["id"] == str(row.mapping.definition_id)
-        ]
-        mapped = (
-            approvals(work.device, panel, targets[0], tube)
-            if len(targets) == 1
-            else None
-        )
-        if not mapped or str(row.mapping_id) not in {
-            m["id"] for m in mapped["result_mappings"]
-        }:
-            raise NeedsReview("The approved test match changed before posting to CARE.")
+    targets = [
+        d
+        for d in panel.get("observation_result_requirements") or []
+        if d["id"] == str(row.mapping.definition_id)
+    ]
+    mapped = (
+        approvals(work.device, panel, targets[0], tube) if len(targets) == 1 else None
+    )
+    if not mapped or str(row.mapping_id) not in {
+        m["id"] for m in mapped["result_mappings"]
+    }:
+        raise NeedsReview("The approved test match changed before posting to CARE.")
 
 
 def _fresh_target(care, order, definition, row, components=()):

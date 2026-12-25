@@ -135,7 +135,7 @@ def apply(
         )
         return {"id": ident, "commissioned": True}
     if stage in {"preview-activities", "approve-activities"}:
-        if "activities" not in config or not snapshot.get("activity_setup"):
+        if not snapshot.get("activity_setup"):
             raise ConfigError(
                 "Use an activity manifest on a standalone installation with activity assignment support."
             )
@@ -170,25 +170,6 @@ def apply(
         raise ConfigError(
             "Complete and record the commissioning run before approving this manifest."
         )
-    if stage in {"approve-order", "approve-result"}:
-        if "activities" in config:
-            raise ConfigError(
-                "Use preview-activities and approve-activities for an activity manifest."
-            )
-        direction = stage.removeprefix("approve-")
-        approvals = []
-        for mapping in config[direction + "_mappings"]:
-            result = operator.call(
-                "mappings/", {"device_id": ident, "direction": direction, **mapping}
-            )
-            approvals.append(
-                {
-                    "source_code": mapping["source_code"],
-                    "id": result["id"],
-                    "version": result["version"],
-                }
-            )
-        return {"id": ident, "direction": direction, "approvals": approvals}
     if stage == "activate-simulation":
         return operator.call(f"devices/{ident}/activate/", {"level": "simulated"})
     raise ConfigError("Unknown commissioning action.")
@@ -204,8 +185,6 @@ def main(argv=None):
             "commission",
             "preview-activities",
             "approve-activities",
-            "approve-order",
-            "approve-result",
             "activate-simulation",
         ],
     )

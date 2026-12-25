@@ -1,14 +1,15 @@
-"""Upgrade a populated, pre-activity ledger without changing what its instruments can do."""
+"""Upgrade a populated, pre-activity ledger keeping its evidence while its instruments wait for a test selection."""
 
 import hashlib
 from uuid import uuid4
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
 
+@override_settings(LABCONNECT_DEMO=True)
 class ActivitySelectionUpgradeTest(TransactionTestCase):
     def test_old_binding_and_custody_survive_and_new_machine_requires_configuration(
         self,
@@ -43,10 +44,12 @@ class ActivitySelectionUpgradeTest(TransactionTestCase):
             captured_at=timezone.now(),
         )
         MigrationExecutor(connection).migrate(latest)
+        from standalone.dashboard_views import automation_state
         from standalone.models import Device, Receipt
 
         upgraded = Device.objects.get(pk=machine.pk)
-        self.assertIsNone(upgraded.activity_revision)
+        self.assertEqual(upgraded.activity_revision, 0)
+        self.assertEqual(automation_state(upgraded, []), "needs_activity")
         self.assertEqual(upgraded.status, "simulated")
         self.assertEqual(upgraded.connection, setup["connection"])
         preserved = Receipt.objects.get(pk=receipt.pk, device=upgraded)

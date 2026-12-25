@@ -84,7 +84,7 @@ Back up Lab Connect with PostgreSQL `pg_dump -Fc`, protect the credential store 
 
 To upgrade, pause dispatch, back up the local database, deploy the same release to the web app and worker, run `labconnect-server migrate` and confirm `/health/` and the facility dashboard. Version 0.4.0 serves the console from the Python package. Remove any reverse-proxy rule that sends Lab Connect page requests to an older static index so Django receives them.
 
-Upgrading from standalone 0.2 preserves existing machine settings, raw receipts and mapping history. Existing machines appear as **Legacy configuration** until an approver saves a CARE activity selection for them. Newly bound machines start with an empty selection. Assign each activity to its intended machine before resuming automatic work. [Machine setup and ownership](configure-once.md#connect-and-approve-each-machine)
+Upgrading from standalone 0.2 preserves existing machine settings, raw receipts and mapping history. Machines that never had a CARE activity selection show **Needs tests checked** and post no results until an approver saves one. Newly bound machines start the same way. Assign each activity to its intended machine before resuming automatic work. [Machine setup and ownership](configure-once.md#connect-and-approve-each-machine)
 
 Hardware qualification remains per exact instrument model, firmware, host mode and direction. [Bench sign-off](bench-signoff.md)
 

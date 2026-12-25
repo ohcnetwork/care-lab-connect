@@ -8,7 +8,7 @@ from django.contrib.auth.models import Group
 from django.test import Client, RequestFactory, TestCase, override_settings
 
 from standalone.console import ConsoleError, FacilityAPI
-from standalone.models import Audit, Device, Gateway
+from standalone.models import ActivityBinding, Audit, Device, Gateway
 from standalone.operators import role_names
 
 FACILITY = UUID("88fdab81-fe40-4b6a-b75d-f22d4302a838")
@@ -172,8 +172,16 @@ class ConsoleFormTests(TestCase):
         machine = flow + f"&machine={device.pk}"
         self.assertContains(self.client.get(flow), "Continue: check test names")
         self.assertEqual(self.client.get(machine).context["step"], 3)
-        device.activity_revision = None
-        device.save(update_fields=["activity_revision"])
+        ActivityBinding.objects.create(
+            device=device,
+            activity_id=uuid4(),
+            slug="cbc",
+            title="CBC",
+            fingerprint="f" * 64,
+            assays={},
+            revision=1,
+            approved_by=self.user,
+        )
         waiting = self.client.get(machine)
         self.assertEqual(waiting.context["step"], 4)
         self.assertContains(waiting, 'http-equiv="refresh"')

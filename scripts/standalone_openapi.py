@@ -29,7 +29,6 @@ READS_CARE = {
     "send",
     "rerun",
     "refresh",
-    "mappings",
     "definitions",
 }
 

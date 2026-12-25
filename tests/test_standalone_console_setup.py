@@ -30,17 +30,15 @@ FACILITY = "b6728298-9524-45cc-a615-d40c3c90fbc3"
 
 @override_settings(LABCONNECT_TENANT="setup-form", LABCONNECT_FACILITY_ID=FACILITY)
 class SetupConfirmationTests(TestCase):
-    url = f"/facilities/{FACILITY}?tab=mapping-approvals"
-
     def setUp(self):
         self.user = get_user_model().objects.create_user("approver")
         self.user.groups.add(Group.objects.create(name=role_names()["approve"]))
         gateway = Gateway.objects.create(
-            tenant="setup-form", facility_id=FACILITY, name="Legacy gateway"
+            tenant="setup-form", facility_id=FACILITY, name="Setup gateway"
         )
         self.machine = Device.objects.create(
             gateway=gateway,
-            activity_revision=None,
+            activity_revision=4,
             name="CBC",
             profile="cbc-hl7-v1",
             mode="query",
@@ -49,31 +47,7 @@ class SetupConfirmationTests(TestCase):
         )
         self.browser = Client(enforce_csrf_checks=True)
         self.browser.force_login(self.user)
-        self.definitions = [
-            {
-                "id": str(uuid4()),
-                "title": title,
-                "slug": slug,
-                "status": "active",
-                "permitted_unit": {"code": "10*3/uL"},
-            }
-            for title, slug in [
-                ("White cells", "wbc"),
-                ("White cell alternative", "alt"),
-            ]
-        ]
-        self.enterContext(
-            patch("standalone.clinical.list_definitions", return_value=self.definitions)
-        )
-        self.enterContext(
-            patch(
-                "standalone.clinical.get_definition",
-                side_effect=lambda _, identity: next(
-                    d for d in self.definitions if d["id"] == str(identity)
-                ),
-            )
-        )
-        self.browser.get(self.url)
+        self.url = f"/facilities/{FACILITY}?tab=facility-setup&machine={self.machine.pk}&step=3"
 
     def post(self, **data):
         return self.browser.post(
@@ -87,79 +61,29 @@ class SetupConfirmationTests(TestCase):
             },
         )
 
-    def review(self, definition):
-        response = self.post(
-            action="review-mapping",
-            direction="result",
-            source_code="WBC",
-            definition_id=definition["id"],
-        )
-        self.assertContains(response, "Match preview")
-        return response.context["mapping_review"], response.context["mapping"][
-            "expected_version"
-        ]
-
-    def save(self, state):
-        return self.post(action="save-mapping", mapping_review=state)
-
-    def test_concurrent_first_approvals_and_exact_replay(self):
-        first, first_version = self.review(self.definitions[0])
-        other, other_version = self.review(self.definitions[1])
-        self.assertEqual((first_version, other_version), (0, 0))
-        self.assertEqual(self.save(first).status_code, 303)
-        self.assertEqual(self.save(first).status_code, 303)
-        self.assertEqual(self.save(other).status_code, 409)
-        row = Mapping.objects.get(device=self.machine)
-        self.assertEqual(
-            (row.version, str(row.definition_id)), (1, self.definitions[0]["id"])
-        )
-
-    def test_confirmation_reads_key_outside_recent_dashboard_rows(self):
-        first, _ = self.review(self.definitions[0])
-        self.assertEqual(self.save(first).status_code, 303)
-        Mapping.objects.bulk_create(
-            [
-                Mapping(
-                    device=self.machine,
-                    source_code="PLT",
-                    specimen_type="EDTA",
-                    unit="10*3/uL",
-                    direction="result",
-                    method="",
-                    version=v,
-                    definition_id=self.definitions[0]["id"],
-                    coding_system="urn:ohc:lab-connect:cbc-hl7-v1",
-                    approved_by=self.user,
-                )
-                for v in range(1, 151)
-            ]
-        )
-        page = self.browser.get(self.url)
-        self.assertFalse(
-            any(
-                row["source_code"] == "WBC"
-                for row in page.context["dashboard"]["mappings"]
+    def test_mapping_history_names_the_care_test(self):
+        definition = {"id": str(uuid4()), "title": "White cells"}
+        for version, target in enumerate([definition["id"], uuid4()], 1):
+            Mapping.objects.create(
+                device=self.machine,
+                source_code="WBC",
+                specimen_type="EDTA",
+                unit="10*3/uL",
+                direction="result",
+                method="",
+                version=version,
+                definition_id=target,
+                coding_system="urn:ohc:lab-connect:cbc-hl7-v1",
+                approved_by=self.user,
             )
-        )
-        update, version = self.review(self.definitions[1])
-        self.assertEqual(version, 1)
-        self.assertEqual(self.save(update).status_code, 303)
-        self.assertEqual(self.save(update).status_code, 303)
-        self.assertEqual(
-            list(
-                Mapping.objects.filter(device=self.machine, source_code="WBC")
-                .order_by("version")
-                .values_list("version", flat=True)
-            ),
-            [1, 2],
-        )
+        with patch("standalone.clinical.list_definitions", return_value=[definition]):
+            page = self.browser.get(f"/facilities/{FACILITY}?tab=mapping-approvals")
+        self.assertContains(page, "<td>White cells</td>", html=True)
+        self.assertContains(page, "<td>CARE test not found</td>", html=True)
 
     def test_revoked_gateway_allows_only_confirmed_release(self):
-        self.url = f"/facilities/{FACILITY}?tab=facility-setup&machine={self.machine.pk}&step=3"
         self.machine.gateway.revoked = True
         self.machine.gateway.save(update_fields=["revoked"])
-        self.machine.activity_revision = 4
-        self.machine.save(update_fields=["activity_revision"])
         bound = ActivityBinding.objects.create(
             device=self.machine,
             activity_id=uuid4(),

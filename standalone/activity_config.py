@@ -184,11 +184,7 @@ def rotate_allowed(gateway):
 
 
 def activity_slugs(device):
-    return (
-        None
-        if device.activity_revision is None
-        else list(current_bindings(device).values_list("slug", flat=True))
-    )
+    return list(current_bindings(device).values_list("slug", flat=True))
 
 
 def _binding(device, panel):
@@ -207,14 +203,6 @@ def _binding(device, panel):
 
 
 def activity_evidence(device, panel):
-    if device.activity_revision is None:
-        if (
-            panel
-            and panel.get("id")
-            and owners(device.gateway, [panel["id"]]).exclude(device=device).exists()
-        ):
-            return None
-        return "legacy"
     binding = _binding(device, panel)
     return str(binding.pk) if binding else None
 
@@ -232,8 +220,6 @@ def manual_definitions(device, panel):
 
 
 def activity_mapping_ids(device, panel, definition_id):
-    if device.activity_revision is None:
-        return None
     binding = _binding(device, panel)
     did = str(definition_id)
     return [
@@ -525,7 +511,7 @@ def _plan(device, data, user):
         raise ValidationError(
             "Every override must reference an observation in the selection."
         )
-    revision = device.activity_revision or 0
+    revision = device.activity_revision
     evidence = [
         str(user.pk),
         device.gateway.tenant,
@@ -623,7 +609,7 @@ def approve(device, data, user):
             "activity_revision": device.activity_revision,
             "activities": bound_summary(device),
         }
-    if data["expected_revision"] != (device.activity_revision or 0):
+    if data["expected_revision"] != device.activity_revision:
         raise Conflict("Activity selection changed. Review a fresh preview.")
     result, effective, fingerprints = _plan(device, data, user)
     if result["preview_token"] != data["preview_token"]:
@@ -632,7 +618,7 @@ def approve(device, data, user):
         )
     if result["blockers"]:
         raise ValidationError({"activities": result["blockers"]})
-    revision = (device.activity_revision or 0) + 1
+    revision = device.activity_revision + 1
     previous = {str(b.activity_id): b for b in current_bindings(device)}
     changed = False
     inventory = {a["code"]: a for a in result["assays"]}

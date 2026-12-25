@@ -348,31 +348,23 @@ def qualify_site(original_facility, original_order, original_definition, stages)
 
         def result(port):
             snapshot = operator.get(operator.lab + "dashboard/")
-            mapping = snapshot["mappings"][0]
-            device_id = snapshot["devices"][0]["id"]
+            device = snapshot["devices"][0]
             rejected = operator.session.post(
-                origin + operator.lab + "mappings/",
+                origin + operator.lab + f"devices/{device['id']}/activities/preview/",
                 json={
-                    **{
-                        k: mapping[k]
-                        for k in (
-                            "source_code",
-                            "unit",
-                            "coding_system",
-                            "method",
-                            "direction",
-                            "specimen_type",
-                        )
-                    },
-                    "device_id": device_id,
-                    "definition_id": original_definition,
+                    "activities": [
+                        {k: a[k] for k in ("id", "slug")} for a in device["activities"]
+                    ],
+                    "overrides": [
+                        {"definition_id": original_definition, "source_code": "WBC"}
+                    ],
                 },
                 timeout=15,
             )
             check(rejected.status_code == 400, "Foreign CARE definition was accepted.")
             check(
-                snapshot["devices"][0]["activity_revision"] == 1
-                and [a["slug"] for a in snapshot["devices"][0]["activities"]]
+                device["activity_revision"] == 1
+                and [a["slug"] for a in device["activities"]]
                 == [site["panels"]["cbc"]],
                 "Device lacked its single approved CARE activity.",
             )
