@@ -81,8 +81,7 @@ def revise_assignment(
     specimen_id,
     accession,
     assays,
-    eligible,
-    mode="query",
+    mode,
 ):
     """Persist authoritative intent. An amendment cannot undo a wire exchange."""
     device = Device.objects.select_for_update(no_key=True).get(pk=device.pk)
@@ -96,7 +95,7 @@ def revise_assignment(
         )
         .first()
     )
-    eligible = bool(eligible and assays)
+    eligible = bool(assays)
     if not item:
         if not eligible:
             return None
@@ -254,15 +253,16 @@ def lease(device):
     expire_attempts(device)
     if not active(device) or "push" not in device.capabilities:
         return None
-    candidate = clinical.refresh_for_lease(device)
-    if candidate is None:
-        return None
-    item = (
-        Assignment.objects.select_for_update(no_key=True)
-        .filter(pk=candidate, device=device, mode="push", status="available")
+    work = (
+        Assignment.objects.filter(device=device, mode="push", status="available")
         .exclude(sourceanalyte__disposition="posted")
-        .first()
+        .order_by("created_at", "id")
     )
+    candidate = work.first()
+    if not candidate:
+        return None
+    clinical.sync_device(device, accession=candidate.accession)
+    item = work.select_for_update(no_key=True).filter(pk=candidate.pk).first()
     if not item:
         return None
     attempt = _attempt(

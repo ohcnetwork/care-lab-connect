@@ -376,6 +376,7 @@ class Care:
             ) from None
 
     def pages(self, path, **filters):
+        # requests leaves a filter whose value is None out of the query.
         offset = 0
         while True:
             page = self.request(
@@ -457,56 +458,46 @@ class Care:
             )
         )
 
+    def _orders_in_scope(self, **filters):
+        for key, value in order_scope():
+            yield from self.pages(
+                self.core + "service_request/",
+                **{key: value},
+                status="active",
+                intent="order",
+                **filters,
+            )
+
     def orders_for_patient(self, patient):
         """One patient's active orders in the saved order scope. Listing by
         location needs only the lab's own access, unlike listing by encounter."""
-        rows = {}
-        for key, value in order_scope():
-            for order in self.pages(
-                self.core + "service_request/",
-                **{key: value},
-                patient=uuid_text(patient),
-                status="active",
-                intent="order",
-            ):
-                rows[order["id"]] = order
-        return list(rows.values())
+        found = self._orders_in_scope(patient=uuid_text(patient))
+        return list({order["id"]: order for order in found}.values())
 
-    def discovery(self, activity_slugs=None):
+    def discovery(self, slug=None):
         """Active order IDs in scope, each with its list row's modified_date and status."""
-        if activity_slugs == []:
-            return {}
-        scope = order_scope()
         rows = {}
-        for key, value in scope:
-            for slug in (
-                [None] if activity_slugs is None else sorted(set(activity_slugs))
-            ):
-                filters = {key: value, "status": "active", "intent": "order"}
-                if slug:
-                    filters["activity_definition"] = slug
-                for order in self.pages(self.core + "service_request/", **filters):
-                    if (
-                        _identity((order.get("encounter") or {}).get("facility"))
-                        == self.facility
-                    ):
-                        rows[uuid_text(order["id"])] = (
-                            f"{order.get('modified_date')} {order.get('status')}"
-                        )
+        for order in self._orders_in_scope(activity_definition=slug):
+            encounter = order.get("encounter") or {}
+            if _identity(encounter.get("facility")) == self.facility:
+                rows[uuid_text(order["id"])] = (
+                    f"{order.get('modified_date')} {order.get('status')}"
+                )
         return rows
 
     def locations(self):
         return list(self.pages(self.core + "location/", status="active"))
 
     def activities(self, title=""):
-        filters = {
-            "status": "active",
-            "classification": "laboratory",
-            "kind": "service_request",
-        }
-        if title:
-            filters["title"] = title
-        return list(self.pages(self.core + "activity_definition/", **filters))
+        return list(
+            self.pages(
+                self.core + "activity_definition/",
+                status="active",
+                classification="laboratory",
+                kind="service_request",
+                title=title or None,
+            )
+        )
 
     def specimen_definition(self, slug):
         return self.request(
@@ -531,14 +522,10 @@ class Care:
         )
 
     def definitions(self, title=""):
-        params = {"facility": self.facility}
-        if title:
-            params["title"] = title
-        return [
-            d
-            for d in self.pages("observation_definition/", **params)
-            if _identity(d.get("facility")) == self.facility
-        ]
+        rows = self.pages(
+            "observation_definition/", facility=self.facility, title=title or None
+        )
+        return [d for d in rows if _identity(d.get("facility")) == self.facility]
 
     def reports(self, patient, order):
         return list(
@@ -598,23 +585,11 @@ def _unresolved(status, http):
 
 
 _local = threading.local()
-_credentials_lock = threading.Lock()
-_credentials: dict[tuple, Credentials] = {}
+_credentials = Credentials()
 
 
 def client():
-    signature = (uuid_text(settings.LABCONNECT_FACILITY_ID), os.getpid()) + tuple(
-        os.environ.get(k)
-        for k in (
-            "CARE_API_URL",
-            "CARE_FACILITY_ID",
-            "CARE_SERVICE_USERNAME",
-            "CARE_CA_BUNDLE",
-        )
-    )
-    if getattr(_local, "signature", None) != signature:
-        with _credentials_lock:
-            credentials = _credentials.setdefault(signature, Credentials())
-        _local.care = Care(credentials)
-        _local.signature = signature
+    """One HTTP session per thread; the whole process shares one CARE sign-in."""
+    if not hasattr(_local, "care"):
+        _local.care = Care(_credentials)
     return _local.care

@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from .clinical import identity, scoped, tube_for
 from .clinical_models import BenchRoute, SourceAnalyte, TubeAlias, TubeLink
 from .clinical_results import decide, preview, retry_sample
+from .http import validated
 from .models import Device
 from .operators import operator_scope, tenant
 from .services import Conflict, audit
@@ -38,12 +39,6 @@ class Decision(serializers.Serializer):
     preview = serializers.RegexField(r"^[a-f0-9]{64}$")
 
 
-def form(schema, request):
-    instance = schema(data=request.data)
-    instance.is_valid(raise_exception=True)
-    return instance.validated_data
-
-
 def rows(facility):
     return SourceAnalyte.objects.filter(
         run__device__gateway__tenant=tenant(),
@@ -66,7 +61,7 @@ def order_list_item(order):
 @api_view(["POST"])
 def tube_lookup(request, facility_id):
     f = operator_scope(request, facility_id, "read")
-    code = form(TubeScan, request)["accession"]
+    code = validated(TubeScan, request)["accession"]
     match = tube_for(f, code)
     if not match:
         raise Http404("Tube unavailable.")
@@ -139,7 +134,7 @@ def tube_by_id(facility, specimen_id):
 def associate(request, facility_id, kind):
     f = operator_scope(request, facility_id, "approve")
     care = scoped(f)
-    values = form(Association, request)
+    values = validated(Association, request)
     owner, tube = tube_by_id(f, values["specimen_id"])
     if kind == "aliases":
         code = values.get("alias")
@@ -256,12 +251,12 @@ def samples(request, facility_id):
     grouped = (
         rows(f)
         .filter(disposition="review", run__accession__icontains=search)
-        .values(accession=F("run__accession"), device=F("run__device_id"))
+        .values(accession=F("run__accession"), device_id=F("run__device_id"))
         .annotate(
             held=Count("id"),
             received_at=Max("receipt__received_at"),
         )
-        .order_by("-received_at", "accession", "device")
+        .order_by("-received_at", "accession", "device_id")
     )
     page = Paginator(grouped, 25).get_page(request.query_params.get("page"))
     return Response(
@@ -269,15 +264,7 @@ def samples(request, facility_id):
             "count": page.paginator.count,
             "page": page.number,
             "pages": page.paginator.num_pages,
-            "results": [
-                {
-                    "accession": s["accession"],
-                    "device_id": str(s["device"]),
-                    "held": s["held"],
-                    "received_at": s["received_at"],
-                }
-                for s in page
-            ],
+            "results": list(page),
         }
     )
 
@@ -312,7 +299,7 @@ def sample_retry(request, facility_id, device_id):
         gateway__facility_id=f,
         pk=device_id,
     )
-    accession = form(TubeScan, request)["accession"]
+    accession = validated(TubeScan, request)["accession"]
     return Response(retry_sample(device, accession, request.user))
 
 
@@ -322,7 +309,7 @@ def decision(request, facility_id, analyte_id):
     row = get_object_or_404(rows(f), pk=analyte_id)
     if request.method == "GET":
         return Response(preview(row))
-    data = form(Decision, request)
+    data = validated(Decision, request)
     return Response(
         {
             "status": decide(

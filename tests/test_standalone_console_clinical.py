@@ -85,7 +85,6 @@ class ClinicalConsoleTests(TestCase):
             self.specimen,
             "SAMPLE-PRIVATE-42",
             [{"code": "WBC"}],
-            True,
             "query",
         )
         r = self.browser.get(self.worklist)

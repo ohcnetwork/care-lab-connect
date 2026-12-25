@@ -8,8 +8,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .care_api import CareUnavailable, cause
-from .clinical import process_receipt, reconcile_page
-from .clinical_results import retry_unknown_tube
+from .clinical import reconcile_page
+from .clinical_results import process_receipt, retry_unknown_tube
 from .models import Device, Issue, Receipt
 
 log = logging.getLogger(__name__)

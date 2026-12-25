@@ -223,7 +223,7 @@ def shared_tubes(device, care, accession, hints=()):
     ]
     if not found:
         # Stock CARE cannot list specimens by sample ID; find one current order carrying it.
-        for order_id in _order_ids(device):
+        for order_id in sorted(_order_rows(device)):
             if found := tubes(care.order(order_id)):
                 break
     visits = {identity(order) for order, _ in found}
@@ -257,17 +257,12 @@ def lookup(device, scanned):
     return ([found] if found else []), LOOKUP.get(status, ALIAS_STALE)
 
 
-def tubes_for(device, scanned):
-    """Every (order, tube) for a sample ID; empty when unknown or ambiguous."""
-    return lookup(device, scanned)[0]
-
-
 def resolve_accession(device, scanned):
     """The sample ID CARE holds for a scanned barcode, or None; called by the ledger."""
     return next(
         (
             tube["accession_identifier"]
-            for _, tube in tubes_for(device, scanned)
+            for _, tube in lookup(device, scanned)[0]
             if collected(tube)
         ),
         None,
@@ -633,8 +628,7 @@ def _withdraw(device, item):
         item.specimen_id,
         item.accession,
         [],
-        False,
-        mode=device.mode,
+        device.mode,
     )
 
 
@@ -726,8 +720,7 @@ def _project(device, owner, tube):
             tube["id"],
             tube["accession_identifier"],
             assays,
-            bool(assays),
-            mode=device.mode,
+            device.mode,
         )
         if work and work.evidence.get("authority") != token:
             work.evidence = {**work.evidence, "authority": token}
@@ -767,7 +760,7 @@ def _order_rows(device, discovery_cache=None):
     for slug in [None] if slugs is None else sorted(set(slugs)):
         key = (device.gateway.tenant, care.facility, slug)
         if key not in cache:
-            cache[key] = care.discovery([slug] if slug else None)
+            cache[key] = care.discovery(slug)
         discovered.update(cache[key])
     # Orders withdrawn from the active list still need their outstanding work
     # canceled. Terminal historical work is reconsidered if CARE lists it again.
@@ -778,10 +771,6 @@ def _order_rows(device, discovery_cache=None):
         .distinct()
     )
     return {str(pk): None for pk in pending} | discovered
-
-
-def _order_ids(device, discovery_cache=None):
-    return sorted(_order_rows(device, discovery_cache))
 
 
 def may_post(device, test_copy=False):
@@ -817,21 +806,8 @@ def sync_device(device, accession=None, test_copy=False):
         _sync_label(device, accession, test_copy)
         return
     if active(device) and not device.gateway.revoked:
-        for label in sorted(_order_labels(device, _order_ids(device))):
+        for label in sorted(_order_labels(device, sorted(_order_rows(device)))):
             _sync_label(device, label)
-
-
-def refresh_for_lease(device):
-    candidate = (
-        Assignment.objects.filter(device=device, mode="push", status="available")
-        .exclude(sourceanalyte__disposition="posted")
-        .order_by("created_at", "id")
-        .first()
-    )
-    if candidate:
-        sync_device(device, accession=candidate.accession)
-        return candidate.pk
-    return None
 
 
 def _seconds(name, default):
@@ -989,9 +965,3 @@ def dashboard_clinical_links(facility_id):
         }
         for row in rows
     ]
-
-
-def process_receipt(receipt_id):
-    from .clinical_results import process_receipt as process
-
-    return process(receipt_id)

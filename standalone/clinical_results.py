@@ -26,7 +26,6 @@ from .clinical import (
     shared_reads,
     specimen_matches,
     sync_device,
-    tubes_for,
     valid_order,
 )
 from .clinical_models import (
@@ -552,7 +551,7 @@ def _current_work(row, panel, tube, order):
 def _fresh_target(care, order, definition, row, components=()):
     fresh = [
         pair
-        for pair in tubes_for(row.run.device, row.run.accession)
+        for pair in lookup(row.run.device, row.run.accession)[0]
         if pair[1]["id"] == str(row.assignment.specimen_id)
     ]
     if not fresh:
@@ -645,14 +644,9 @@ def _plan(row, parsed, allow_new):
     if not prepared:
         return None
     care, order, definition, value = prepared
-    siblings = (
-        _components(row, parsed, allow_new, definition)
-        if definition.get("component")
-        else []
-    )
-    note = _source_note(row)
-    components = None
+    note, siblings, components = _source_note(row), [], None
     if definition.get("component"):
+        siblings = _components(row, parsed, allow_new, definition)
         # One CARE observation carries every component; the parent holds no value.
         note = f"Lab Connect source {row.pk}. Components of {definition['title']}."
         components = [

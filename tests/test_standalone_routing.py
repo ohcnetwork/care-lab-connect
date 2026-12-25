@@ -110,10 +110,10 @@ class RoutingCase(TestCase):
             return ("found", found) if found else ("absent", None)
 
         self.care.label.side_effect = lookup
-        self.care.discovery.side_effect = lambda slugs: {
+        self.care.discovery.side_effect = lambda slug: {
             key: f"{order['modified_date']} {order['status']}"
             for key, (order, _) in self.orders.items()
-            if slugs is None or order["activity_definition"]["slug"] in slugs
+            if slug in {None, order["activity_definition"]["slug"]}
         }
         self.enterContext(patch("standalone.clinical.client", return_value=self.care))
         self.device = self.machine("CBC")
@@ -218,7 +218,7 @@ class WorkerRoutingTests(RoutingCase):
         cache: dict = {}
         clinical.reconcile_page(self.device, cache)
         clinical.reconcile_page(self.device, cache)
-        self.care.discovery.assert_called_once_with(["cbc"])
+        self.care.discovery.assert_called_once_with("cbc")
         item = Assignment.objects.get(device=self.device)
         self.assertEqual(str(item.service_request_id), order["id"])
         self.assertEqual(item.mode, "push")

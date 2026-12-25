@@ -348,17 +348,15 @@ class StandaloneControlTests(APITestCase):
         assays = [{"code": "WBC", "specimen_type": "EDTA"}]
         order, tube = uuid4(), uuid4()
         work = services.revise_assignment(
-            self.device, order, tube, "LC-00031", assays, True, "push"
+            self.device, order, tube, "LC-00031", assays, "push"
         )
         dev = {"device_id": str(self.device.pk)}
         lease = self.edge_post("lease", dev).json()["assignment"]
         attempt = {**dev, "attempt_id": lease["attempt_id"]}
-        services.revise_assignment(
-            self.device, order, tube, "LC-00031", [], False, "push"
-        )
+        services.revise_assignment(self.device, order, tube, "LC-00031", [], "push")
         self.assertFalse(self.edge_post("confirm", attempt).json()["authorized"])
         newer = services.revise_assignment(
-            self.device, order, tube, "LC-00031", assays, True, "push"
+            self.device, order, tube, "LC-00031", assays, "push"
         )
         self.assertEqual(work.pk, newer.pk)
         self.assertNotEqual(str(newer.delivery_id), lease["delivery_id"])
@@ -385,7 +383,7 @@ class StandaloneControlTests(APITestCase):
         self.device.refresh_from_db()
         assays = [{"code": "WBC", "specimen_type": "EDTA"}]
         return services.revise_assignment(
-            self.device, uuid4(), uuid4(), "LC-00031", assays, True, mode
+            self.device, uuid4(), uuid4(), "LC-00031", assays, mode
         )
 
     @patch("standalone.clinical.sync_device")
@@ -427,7 +425,6 @@ class StandaloneControlTests(APITestCase):
             work.specimen_id,
             work.accession,
             assays,
-            bool(assays),
             mode,
         )
         work.refresh_from_db()
