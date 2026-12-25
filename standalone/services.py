@@ -28,10 +28,6 @@ def active(device):
     )
 
 
-def eligible_now(item):
-    return item.expires_at is None or item.expires_at > timezone.now()
-
-
 def work_rows(item):
     return [
         dict(
@@ -191,9 +187,8 @@ def query(device, payload):
         .exists()
     ):
         return render_query_response(device.profile, question, [], "unavailable"), []
-    items = [
-        item
-        for item in Assignment.objects.select_for_update(no_key=True)
+    items = list(
+        Assignment.objects.select_for_update(no_key=True)
         .exclude(sourceanalyte__disposition="posted")
         .filter(
             device=device,
@@ -202,8 +197,7 @@ def query(device, payload):
             status__in=["available", "sent"],
         )
         .order_by("id")
-        if eligible_now(item)
-    ]
+    )
     rows = [row for item in items for row in work_rows(item)]
     wire = render_query_response(
         device.profile,
@@ -269,7 +263,7 @@ def lease(device):
         .exclude(sourceanalyte__disposition="posted")
         .first()
     )
-    if not item or not eligible_now(item):
+    if not item:
         return None
     attempt = _attempt(
         item, "push", "claimed", render_order(device.profile, work_rows(item))
@@ -293,7 +287,6 @@ def confirm(device, attempt):
         or item.status != "claimed"
         or item.delivery_id != attempt.delivery_id
         or attempt.lease_until <= timezone.now()
-        or not eligible_now(item)
     ):
         return False
     attempt.status = item.status = "transmitting"

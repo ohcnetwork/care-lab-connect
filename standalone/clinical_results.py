@@ -44,7 +44,7 @@ from .models import (
     Receipt,
     parse_for,
 )
-from .services import Conflict, active, audit, eligible_now
+from .services import Conflict, active, audit
 
 
 class NeedsReview(Exception):
@@ -212,7 +212,7 @@ def _match(row, parsed, allow_new):
         if work.mode == "results"
         else {"sent", "acknowledged", "completed"}
     ) | ({"available"} if test_copy else set())
-    if work.status not in eligible or not eligible_now(work):
+    if work.status not in eligible:
         raise NeedsReview(
             "At the bench, confirm the order version and that the analyzer accepted the order."
         )
@@ -526,7 +526,6 @@ def _current_work(row, panel, tube, order):
         )
         or work.revision != row.revision
         or work.status not in {"available", "sent", "acknowledged", "completed"}
-        or not eligible_now(work)
         or work.device.gateway.revoked
         or not may_post(work.device, row.receipt.metadata.get("test_copy") is True)
     ):

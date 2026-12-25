@@ -43,7 +43,7 @@ def fresh_work(facility, pk):
     device = locked_device(facility, stub.device_id)
     clinical.sync_device(device, accession=stub.accession)
     item = Assignment.objects.select_for_update(no_key=True).get(pk=pk)
-    if not services.active(device) or not services.eligible_now(item):
+    if not services.active(device):
         raise services.Conflict("Check instrument activation and order freshness.")
     return device, item
 

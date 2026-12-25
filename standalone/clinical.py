@@ -825,7 +825,6 @@ def refresh_for_lease(device):
     candidate = (
         Assignment.objects.filter(device=device, mode="push", status="available")
         .exclude(sourceanalyte__disposition="posted")
-        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
         .order_by("created_at", "id")
         .first()
     )
