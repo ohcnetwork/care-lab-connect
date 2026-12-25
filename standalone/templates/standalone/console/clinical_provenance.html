@@ -10,7 +10,7 @@
           <td>{{ r.source.reference_range|default:"—" }} · {{ r.source.flags|default:"—" }}</td>
           <td>{{ r.source_status }}</td>
           <td>{{ r.source.instrument_time|display_time }}<div class="muted">Received {{ r.received_at|display_time }}</div></td>
-          <td>{{ r.profile }}<div class="muted">Order v{{ r.version }}{% if r.mapping_version %} · Test match v{{ r.mapping_version }}{% endif %}</div></td>
+          <td>{{ r.profile|analyzer_model }}<div class="muted">Order v{{ r.version }}{% if r.mapping_version %} · Test match v{{ r.mapping_version }}{% endif %}</div></td>
         </tr>
       {% empty %}<tr><td colspan="6" class="muted">No analyzer results recorded for this report.</td></tr>{% endfor %}</tbody>
     </table>

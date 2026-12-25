@@ -7,9 +7,9 @@
   <div class="panel-head row"><h2 id="analyzers-heading">Analyzers</h2>{% if permissions.manage %}<a class="btn" href="{{ add_url }}">Add an analyzer</a>{% endif %}</div>
   {% if analyzers %}<div class="table-wrap"><table><thead><tr><th scope="col">Analyzer</th><th scope="col">Model</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Next step</span></th></tr></thead>
   <tbody>{% for a in analyzers %}<tr>
-    <th scope="row">{{ a.name }}</th><td>{{ a.model }}</td>
+    <th scope="row">{{ a.name }}</th><td>{{ a.profile|analyzer_model }}</td>
     <td><span class="badge {{ a.automation.state|status_tone }}">{{ a.state_name }}</span></td>
-    <td><div class="row-actions"><a class="btn-link" href="{{ a.url }}">{% if a.live %}Open{% else %}Continue: {{ a.next|lower }}{% endif %}<span class="sr-only"> ({{ a.name }})</span></a></div></td>
+    <td><div class="row-actions"><a class="btn-link" href="{{ a.url }}">{% if a.status != "draft" %}Open{% else %}Continue: {{ a.next|lower }}{% endif %}<span class="sr-only"> ({{ a.name }})</span></a></div></td>
   </tr>{% endfor %}</tbody></table></div>
   {% else %}<p class="muted">No analyzers yet. Add one to start sending its results to CARE.</p>{% endif %}
 </section>

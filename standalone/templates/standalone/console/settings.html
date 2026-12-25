@@ -37,9 +37,9 @@
 <section class="panel stack" aria-labelledby="profiles-heading">
   <div class="panel-head"><div><h2 id="profiles-heading">Holds by analyzer model</h2><p class="muted">Pause every analyzer of one model at once, for example after a recall notice.</p></div></div>
   <div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">Analyzers</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
-    <tbody>{% for h in holds %}<tr><th scope="row">{{ h.model }}</th><td>{{ h.names|join:", " }}</td><td>{% if h.paused %}<span class="badge warning">Paused</span>{% else %}<span class="badge success">Running</span>{% endif %}</td>
+    <tbody>{% for h in holds %}<tr><th scope="row">{{ h.id|analyzer_model }}</th><td>{{ h.names|join:", " }}</td><td>{% if h.paused %}<span class="badge warning">Paused</span>{% else %}<span class="badge success">Running</span>{% endif %}</td>
       <td><form method="post" class="row-actions">{% csrf_token %}<input type="hidden" name="profile" value="{{ h.id }}"><input type="hidden" name="paused" value="{% if h.paused %}no{% else %}yes{% endif %}">
-        <button class="btn-link{% if not h.paused %} btn-danger{% endif %}" name="action" value="profile-hold">{% if h.paused %}Resume this model{% else %}Pause this model{% endif %}<span class="sr-only"> ({{ h.model }})</span></button>
+        <button class="btn-link{% if not h.paused %} btn-danger{% endif %}" name="action" value="profile-hold">{% if h.paused %}Resume this model{% else %}Pause this model{% endif %}<span class="sr-only"> ({{ h.id|analyzer_model }})</span></button>
       </form></td></tr>{% endfor %}</tbody>
   </table></div>
 </section>

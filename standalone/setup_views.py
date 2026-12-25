@@ -1,6 +1,5 @@
 """Operator routes that connect lab PCs and set analyzers up."""
 
-import hashlib
 import secrets
 from datetime import timedelta
 from uuid import UUID
@@ -18,7 +17,7 @@ from labconnect.protocol import ProtocolError, get_profile
 from . import activity_config, clinical, services
 from .care_api import scope_ids, uuid_text
 from .dashboard_views import commissioning_view, device_data
-from .http import digest, locked_device, operation, validated
+from .http import audit_device, digest, locked_device, operation, validated
 from .models import Device, Gateway, Mapping, OrderScope, ProfileHold, Receipt
 from .operators import operator_identifier, tenant
 
@@ -95,14 +94,7 @@ def register_device(request, facility):
     if any(s.connection.get(identity) == connection[identity] for s in siblings):
         raise services.Conflict("This local connection already belongs to a device.")
     device = Device.objects.create(gateway=gate, **data)
-    services.audit(
-        gate,
-        "device_bound",
-        device.id,
-        device=device,
-        actor=request.user,
-        profile=device.profile,
-    )
+    audit_device(request, device, "device_bound", device.id, profile=device.profile)
     return Response(device_data(device))
 
 
@@ -215,13 +207,10 @@ def commission(request, facility, pk):
             "id", "wire"
         )
     )
-    trace = hashlib.sha256()
-    for rid in receipt_ids:
-        trace.update(bytes(wires[UUID(rid)]))
     device.commissioning = {
         "receipt_id": str(receipt.id),
         "receipt_ids": receipt_ids,
-        "trace_sha256": trace.hexdigest(),
+        "trace_sha256": digest(b"".join(wires[UUID(rid)] for rid in receipt_ids)),
         "barcode": data["barcode"],
         "connection_ok": True,
         "specimen_type": preview["specimen_type"],
@@ -230,13 +219,7 @@ def commission(request, facility, pk):
         "tested_by": str(operator_identifier(request.user)),
     }
     device.save(update_fields=["commissioning"])
-    services.audit(
-        device.gateway,
-        "commissioning_test",
-        receipt.id,
-        device=device,
-        actor=request.user,
-    )
+    audit_device(request, device, "commissioning_test", receipt.id)
     return Response(commissioning_view(device))
 
 
@@ -308,12 +291,11 @@ def activate(request, facility, pk):
     device.clinical_user = request.user
     device.status = level
     device.save(update_fields=["status", "clinical_user"])
-    services.audit(
-        device.gateway,
+    audit_device(
+        request,
+        device,
         "activated",
         device.id,
-        device=device,
-        actor=request.user,
         level=level,
         evidence=data.get("evidence", {}),
     )
@@ -348,12 +330,11 @@ def edit_connection(request, facility, pk):
     before = device.connection
     device.connection = connection
     device.save(update_fields=["connection"])
-    services.audit(
-        device.gateway,
+    audit_device(
+        request,
+        device,
         "connection_changed",
         device.id,
-        device=device,
-        actor=request.user,
         before=before,
         after=connection,
     )
@@ -369,14 +350,7 @@ def ignore(request, facility, pk):
         raise ValidationError({"codes": ["Choose tests this analyzer sends."]})
     device.ignored_codes = codes
     device.save(update_fields=["ignored_codes"])
-    services.audit(
-        device.gateway,
-        "ignored_codes_changed",
-        device.id,
-        device=device,
-        actor=request.user,
-        codes=codes,
-    )
+    audit_device(request, device, "ignored_codes_changed", device.id, codes=codes)
     return Response({"ignored_codes": codes})
 
 
@@ -386,14 +360,7 @@ def pause(request, facility, pk):
     data = validated(inputs.PauseInput, request)
     device.paused = data["paused"]
     device.save(update_fields=["paused"])
-    services.audit(
-        device.gateway,
-        "pause_changed",
-        device.id,
-        device=device,
-        actor=request.user,
-        paused=device.paused,
-    )
+    audit_device(request, device, "pause_changed", device.id, paused=device.paused)
     return Response(device_data(device))
 
 
@@ -420,12 +387,11 @@ def pause_profile(request, facility, profile):
         defaults={"paused": data["paused"], "changed_by": request.user},
     )
     for device in devices:
-        services.audit(
-            device.gateway,
+        audit_device(
+            request,
+            device,
             "profile_pause_changed",
             hold.id,
-            device=device,
-            actor=request.user,
             profile=profile,
             paused=hold.paused,
         )

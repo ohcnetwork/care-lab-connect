@@ -36,7 +36,7 @@
           {% for row in work_rows %}
             <tr>
               <td><strong>{{ row.accession }}</strong>
-                {% for url in row.order_urls %}<div><a href="{{ url }}" referrerpolicy="no-referrer">Open CARE order{% if row.order_urls|length > 1 %} {{ forloop.counter }}{% endif %}<span class="sr-only"> for {{ row.accession }}</span></a></div>{% endfor %}
+                {% if row.order_url %}<div><a href="{{ row.order_url }}" referrerpolicy="no-referrer">Open CARE order<span class="sr-only"> for {{ row.accession }}</span></a></div>{% endif %}
                 {% for report in row.reports %}
                   {% if report.url %}<div><a href="{{ report.url }}" referrerpolicy="no-referrer">View CARE report<span class="sr-only"> for {{ row.accession }}</span></a></div>{% endif %}
                   <form method="post" action="{{ section_url }}#provenance">{% csrf_token %}<input type="hidden" name="action" value="provenance"><input type="hidden" name="report" value="{{ report.id }}"><button type="submit" class="btn-link">Where this result came from<span class="sr-only"> for {{ row.accession }}</span></button></form>
@@ -44,7 +44,7 @@
               </td>
               <td><strong>{{ row.instrument }}</strong><div class="muted">{{ row.assay_codes|join:", "|default:"—" }}</div></td>
               <td>v{{ row.revision }}</td>
-              <td><span class="badge {{ row.status|status_tone }}">{{ row.status_label }}</span></td>
+              <td><span class="badge {{ row.status|status_tone }}">{{ row.status|status_label }}</span></td>
               <td>
                 {% if row.can_send or row.can_rerun %}<div class="row-actions">{% endif %}
                 {% if row.can_send %}<form method="post" action="{{ section_url }}">{% csrf_token %}<input type="hidden" name="action" value="send"><input type="hidden" name="assignment_id" value="{{ row.id }}"><button class="btn-link" type="submit">Send to analyzer<span class="sr-only"> for {{ row.accession }}</span></button></form>{% endif %}

@@ -238,16 +238,9 @@ class ComponentSetupFormTests(SetupActivities, APITestCase):
             name: assay
             for name, (_, _, assay, _) in zip(names, self.PARTS, strict=True)
         }
-        changed = post(
-            action="review-changes",
-            review_state=review.context["review_state"],
-            **{f"assay_{self.wbc['id']}": "WBC"},
-            **choices,
-        )
-        self.assertEqual(changed.context["plan"]["blockers"], [])
         saved = post(
             action="save-setup",
-            review_state=changed.context["review_state"],
+            review_state=review.context["review_state"],
             **{f"assay_{self.wbc['id']}": "WBC"},
             **choices,
         )

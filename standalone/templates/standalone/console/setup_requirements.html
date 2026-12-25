@@ -1,3 +1,4 @@
+{% load console_display %}
 <section class="stack" aria-labelledby="match-heading">
   <h3 id="match-heading">Match each test</h3>
   {% if setup_notice %}<p class="alert" role="status">{{ setup_notice }}</p>{% endif %}
@@ -20,7 +21,7 @@
               <th scope="row">{{ o.title }}<small>{{ o.code }}</small></th>
               <td>{{ o.unit|default:"Unspecified" }}{% if o.method %}<small>{{ o.method }}</small>{% endif %}</td>
               <td><select aria-label="Analyzer test for {{ o.title }}" name="assay_{{ o.key }}"><option value="">{% if o.choices %}Choose analyzer test{% else %}No matching analyzer test{% endif %}</option>{% for code in o.choices %}<option{% if code == o.source_code %} selected{% endif %}>{{ code }}</option>{% endfor %}<option value="{{ manual }}"{% if o.status == "manual" %} selected{% endif %}>Not from this machine (enter in CARE)</option></select></td>
-              <td><span class="badge{% if o.status == "approved" %} success{% elif o.status == "matched" %} info{% elif o.status == "conflict" or o.status == "select" %} warning{% endif %}">{{ o.status_name }}</span>{% if o.reason %}<small>{{ o.reason }}</small>{% endif %}</td>
+              <td><span class="badge{% if o.status == "approved" %} success{% elif o.status == "matched" %} info{% elif o.status == "conflict" or o.status == "select" %} warning{% endif %}">{{ o.status|status_label }}</span>{% if o.reason %}<small>{{ o.reason }}</small>{% endif %}</td>
             </tr>{% endfor %}</tbody>
           </table></div>
         </div>
