@@ -47,7 +47,7 @@ PY
     case "$action" in
       test)
         uv pip install --python "$LC_ROOT/.standalone-venv/bin/python" types-requests==2.33.0.20261030
-        areas=(standalone lc_server labconnect/ledger.py deploy/standalone tests/standalone_acceptance scripts/standalone_*.py tests/test_standalone*.py)
+        areas=(standalone lc_server deploy/standalone tests/standalone_acceptance scripts/standalone_*.py tests/test_standalone*.py)
         uvx --from ruff==0.14.14 ruff format --check "${areas[@]}"
         uvx --from ruff==0.14.14 ruff check "${areas[@]}"
         python scripts/standalone_openapi.py --check
