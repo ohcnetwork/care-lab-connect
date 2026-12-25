@@ -12,7 +12,7 @@ Open the Lab Connect address supplied by your laboratory and sign in with your l
 | Check what an instrument received or reported | Open **Worklist** and find the accession. Inspect delivery history and result provenance. Use the CARE order or report link to open the native clinical record. |
 | Resolve an ambiguous tube or bench | Open **Tube lookup and routing** in **Worklist** to approve a short alias, associate another order from the encounter or record the eligible bench and specimen for an assay. |
 | Decide a held result | Open **Clinical review** to compare the original instrument evidence, the proposed reading and the existing CARE record. Record the disposition and reason. Signed reports follow the laboratory’s amendment procedure. |
-| Inspect an assay’s mapping history | **Mapping approvals** shows order and result mappings. For machines configured by activity, review changes through **Machine setup**. |
+| Inspect an assay’s mapping history | **Mapping approvals** shows order and result mappings. Review changes through **Machine setup**. |
 
 If a delivery may have reached an instrument, check its worklist or run log before recording the outcome. A rerun requires a separate decision and reason. A facility manager can pause a device or a profile during downtime. [Configure a machine once](configure-once.md) · [Clinical decisions](clinical-integration.md) · [Physical qualification](bench-signoff.md)
 

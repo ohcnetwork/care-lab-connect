@@ -474,7 +474,7 @@ class Care:
         found = self._orders_in_scope(patient=uuid_text(patient))
         return list({order["id"]: order for order in found}.values())
 
-    def discovery(self, slug=None):
+    def discovery(self, slug):
         """Active order IDs in scope, each with its list row's modified_date and status."""
         rows = {}
         for order in self._orders_in_scope(activity_definition=slug):

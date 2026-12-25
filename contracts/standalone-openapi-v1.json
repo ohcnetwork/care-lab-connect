@@ -555,66 +555,6 @@
         ],
         "type": "object"
       },
-      "MappingInput": {
-        "additionalProperties": false,
-        "properties": {
-          "coding_system": {
-            "maxLength": 255,
-            "type": "string"
-          },
-          "contract_version": {
-            "maximum": 1,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "definition_id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "device_id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "direction": {
-            "enum": [
-              "order",
-              "result"
-            ],
-            "type": "string"
-          },
-          "expected_version": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "method": {
-            "maxLength": 100,
-            "type": "string"
-          },
-          "source_code": {
-            "maxLength": 80,
-            "type": "string"
-          },
-          "specimen_type": {
-            "maxLength": 100,
-            "type": "string"
-          },
-          "unit": {
-            "maxLength": 100,
-            "type": "string"
-          }
-        },
-        "required": [
-          "device_id",
-          "direction",
-          "source_code",
-          "definition_id",
-          "unit",
-          "specimen_type",
-          "method",
-          "coding_system"
-        ],
-        "type": "object"
-      },
       "OrderLocations": {
         "additionalProperties": false,
         "properties": {
@@ -3690,7 +3630,6 @@
                           },
                           "activity_revision": {
                             "minimum": 0,
-                            "nullable": true,
                             "type": "integer"
                           },
                           "automation": {
@@ -3712,7 +3651,6 @@
                                 "enum": [
                                   "active",
                                   "commissioning",
-                                  "legacy",
                                   "needs_activity",
                                   "paused",
                                   "revoked"
@@ -5634,94 +5572,6 @@
           "Facility operations"
         ],
         "x-operator-role": "read"
-      }
-    },
-    "/api/labconnect/v1/facilities/{facility_id}/mappings/": {
-      "post": {
-        "operationId": "lc-mappings",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "facility_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "example": {
-                "coding_system": "urn:ohc:lab-connect:cbc-hl7-v1",
-                "definition_id": "00000000-0000-4000-8000-000000000031",
-                "device_id": "00000000-0000-4000-8000-000000000031",
-                "direction": "result",
-                "method": "",
-                "source_code": "WBC",
-                "specimen_type": "EDTA",
-                "unit": "10*3/uL"
-              },
-              "schema": {
-                "$ref": "#/components/schemas/MappingInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "example": {
-                  "id": "00000000-0000-4000-8000-000000000031",
-                  "version": 1
-                },
-                "schema": {
-                  "properties": {
-                    "id": {
-                      "format": "uuid",
-                      "type": "string"
-                    },
-                    "version": {
-                      "type": "integer"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Operation completed."
-          },
-          "400": {
-            "$ref": "#/components/responses/400"
-          },
-          "403": {
-            "$ref": "#/components/responses/403"
-          },
-          "404": {
-            "$ref": "#/components/responses/404"
-          },
-          "409": {
-            "$ref": "#/components/responses/409"
-          },
-          "503": {
-            "$ref": "#/components/responses/503"
-          }
-        },
-        "security": [
-          {
-            "CsrfCookie": [],
-            "CsrfHeader": [],
-            "OperatorSession": []
-          }
-        ],
-        "summary": "Approve an immutable order or result mapping revision.",
-        "tags": [
-          "Facility operations"
-        ],
-        "x-operator-role": "approve"
       }
     },
     "/api/labconnect/v1/facilities/{facility_id}/order-locations/": {

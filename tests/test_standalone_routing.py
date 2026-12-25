@@ -113,7 +113,7 @@ class RoutingCase(TestCase):
         self.care.discovery.side_effect = lambda slug: {
             key: f"{order['modified_date']} {order['status']}"
             for key, (order, _) in self.orders.items()
-            if slug in {None, order["activity_definition"]["slug"]}
+            if slug == order["activity_definition"]["slug"]
         }
         self.enterContext(patch("standalone.clinical.client", return_value=self.care))
         self.device = self.machine("CBC")
@@ -339,7 +339,7 @@ class WorkerRoutingTests(RoutingCase):
             Issue.objects.filter(code="missing_mapping", open=True).exists()
         )
 
-    def test_legacy_peer_and_exact_specimen_coding(self):
+    def test_unselected_peer_and_exact_specimen_coding(self):
         self.binding(self.device, self.panel)
         order, tube = self.place(self.panel)
         tube["specimen_type"]["system"] = "urn:unrelated:specimen"
@@ -347,20 +347,25 @@ class WorkerRoutingTests(RoutingCase):
         self.assertFalse(Assignment.objects.exists())
         self.assertTrue(Issue.objects.filter(code="specimen_requirement").exists())
         tube["specimen_type"]["system"] = "urn:lab:specimen"
-        legacy = self.machine("Migrated", revision=None)
+        # Test matches alone do not route: work queued under them is withdrawn.
+        peer = self.machine("Upgraded", revision=0)
         for row in Mapping.objects.filter(device=self.device):
             row.pk = None
-            row.device = legacy
+            row.device = peer
             row.save()
-        clinical.sync_device(legacy, accession=tube["accession_identifier"])
-        self.assertFalse(Assignment.objects.filter(device=legacy).exists())
+        queued = services.revise_assignment(
+            peer,
+            order["id"],
+            tube["id"],
+            tube["accession_identifier"],
+            [{"code": "WBC"}],
+            "push",
+        )
+        clinical.sync_device(peer, accession=tube["accession_identifier"])
+        queued.refresh_from_db()
+        self.assertEqual(queued.status, "canceled")
         clinical.sync_device(self.device, accession=tube["accession_identifier"])
         self.assertEqual(Assignment.objects.get(device=self.device).status, "available")
-        # A migrated machine may still use its approved mapping on another
-        # activity which no configured instrument owns.
-        _, other_tube = self.place(self.other)
-        clinical.sync_device(legacy, accession=other_tube["accession_identifier"])
-        self.assertEqual(Assignment.objects.get(device=legacy).status, "available")
         # An additional explicit owner requires an unambiguous bench route.
         duplicate = self.machine("Other configured CBC")
         self.binding(duplicate, self.panel)

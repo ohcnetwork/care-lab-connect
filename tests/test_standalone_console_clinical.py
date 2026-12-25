@@ -67,7 +67,6 @@ class ClinicalConsoleTests(TestCase):
             profile="cbc-hl7-v1",
             mode="query",
             status="simulated",
-            activity_revision=None,
             capabilities=["query", "push", "results"],
             connection={},
         )
@@ -196,7 +195,7 @@ class ClinicalConsoleTests(TestCase):
         self.assertNotContains(proof, "private synthetic transport bytes")
         self.assertNotContains(proof, "Approve short barcode")
         self.assertEqual(
-            self.post(self.worklist, "send", assignment_id=self.work.pk).status_code,
+            self.post(self.worklist, "rerun", assignment_id=self.work.pk).status_code,
             403,
         )
 

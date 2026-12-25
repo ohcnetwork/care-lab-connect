@@ -18,7 +18,7 @@ from . import activity_config, clinical, services
 from .care_api import scope_ids, uuid_text
 from .dashboard_views import commissioning_view, device_data
 from .http import audit_device, digest, locked_device, operation, validated
-from .models import Device, Gateway, Mapping, OrderScope, ProfileHold, Receipt
+from .models import Device, Gateway, OrderScope, ProfileHold, Receipt
 from .operators import operator_identifier, tenant
 
 
@@ -98,83 +98,6 @@ def register_device(request, facility):
     return Response(device_data(device))
 
 
-@operation("POST", "approve")
-def add_mapping(request, facility):
-    data = validated(inputs.MappingInput, request)
-    device = locked_device(facility, data.pop("device_id"))
-    data.pop("contract_version", None)
-    definition = clinical.get_definition(device, data["definition_id"])
-    if (
-        not definition
-        or str(definition.get("id")) != str(data["definition_id"])
-        or definition.get("status") != "active"
-    ):
-        raise ValidationError("Select an active definition at the bound CARE facility.")
-    if data["coding_system"] != f"urn:ohc:lab-connect:{device.profile}":
-        raise ValidationError(
-            "The source coding system must identify the bound profile revision."
-        )
-    if data["method"] != (definition.get("method") or {}).get("code", ""):
-        raise ValidationError("The method must match the CARE observation definition.")
-    inventory = {
-        (a["code"], a["specimen"]): a["unit"]
-        for a in get_profile(device.profile)["assays"]
-    }
-    unit = inventory.get((data["source_code"], data["specimen_type"]))
-    if unit is None or data["unit"] != unit:
-        raise ValidationError(
-            "Check the source assay, specimen type and unit against this profile revision."
-        )
-    if data["direction"] == "result" and data["unit"] != (
-        definition.get("permitted_unit") or {}
-    ).get("code", ""):
-        raise ValidationError(
-            "Check the CARE definition unit. This profile requires an exact unit match."
-        )
-    prior = (
-        Mapping.objects.filter(
-            device=device,
-            **{
-                k: data[k]
-                for k in ["direction", "source_code", "specimen_type", "method"]
-            },
-        )
-        .order_by("-version")
-        .first()
-    )
-    expected = data.pop("expected_version", None)
-    if expected is not None:
-        if (
-            prior
-            and prior.version == expected + 1
-            and all(getattr(prior, field) == value for field, value in data.items())
-        ):
-            return Response({"id": prior.id, "version": prior.version})
-        if expected != (prior.version if prior else 0):
-            raise services.Conflict(
-                "Approval changed since this site manifest was prepared."
-            )
-    if device.activity_revision and activity_config.current_bindings(device).exists():
-        raise services.Conflict(
-            "This machine uses activity approvals. Review its selected activities to update mappings."
-        )
-    record = Mapping.objects.create(
-        device=device,
-        approved_by=request.user,
-        version=prior.version + 1 if prior else 1,
-        **data,
-    )
-    services.audit(
-        device.gateway,
-        "mapping_approved",
-        record.id,
-        device=device,
-        actor=request.user,
-        version=record.version,
-    )
-    return Response({"id": record.id, "version": record.version})
-
-
 @operation("POST", "review")
 def commission(request, facility, pk):
     device = locked_device(facility, pk)
@@ -229,36 +152,15 @@ def activate(request, facility, pk):
     data = validated(inputs.ActivateInput, request)
     level = data["level"]
     verified = commissioning_view(device)
-    if device.activity_revision is not None:
-        bindings = list(activity_config.current_bindings(device))
-        if not bindings:
-            raise ValidationError(
-                "Select this machine’s CARE activities and approve their assays before activation."
-            )
-        if not activity_config.covered_by_test(verified, (b.assays for b in bindings)):
-            raise ValidationError(
-                "Record a test receipt that includes the selected assays, units and specimen."
-            )
-    else:
-        if (
-            not verified
-            or not verified["analytes"]
-            or any(not a["mapped"] for a in verified["analytes"])
-        ):
-            raise ValidationError(
-                "Test a labelled tube and approve every result code in its preview."
-            )
-        if {"query", "push"}.intersection(device.capabilities):
-            approved = {
-                (m.source_code, m.specimen_type)
-                for m in activity_config.current_approvals(device)
-                if m.direction == "order"
-            }
-            if any(
-                (a["code"], verified["specimen_type"]) not in approved
-                for a in verified["analytes"]
-            ):
-                raise ValidationError("Approve order codes for the tested assays.")
+    bindings = list(activity_config.current_bindings(device))
+    if not bindings:
+        raise ValidationError(
+            "Select this machine’s CARE activities and approve their assays before activation."
+        )
+    if not activity_config.covered_by_test(verified, (b.assays for b in bindings)):
+        raise ValidationError(
+            "Record a test receipt that includes the selected assays, units and specimen."
+        )
     if level == "simulated" and not getattr(settings, "LABCONNECT_DEMO", False):
         raise ValidationError(
             "Simulated activation requires the synthetic CARE demo environment."

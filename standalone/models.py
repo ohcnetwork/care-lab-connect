@@ -50,8 +50,7 @@ class ProfileHold(Record):
 
 
 class Device(Record):
-    # NULL is reserved for installations upgraded from the mapping-only workflow.
-    activity_revision = models.PositiveIntegerField(null=True, default=0)
+    activity_revision = models.PositiveIntegerField(default=0)
     activity_last_request = models.CharField(max_length=64, blank=True, default="")
     gateway = models.ForeignKey(Gateway, on_delete=models.PROTECT)
     name = models.CharField(max_length=120)

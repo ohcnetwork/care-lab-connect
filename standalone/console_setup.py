@@ -12,7 +12,7 @@ from labconnect.protocol import get_profile
 from .activity_config import MANUAL
 from .console import ConsoleError
 from .models import Device, Mapping
-from .operators import operator_identifier, tenant
+from .operators import operator_identifier
 from .templatetags.console_display import timestamp
 
 PROFILE_IDS = (
@@ -33,7 +33,6 @@ STATES = {
     "commissioning": "Needs test sample",
     "needs_activity": "Needs tests checked",
     "revoked": "Lab PC disconnected",
-    "legacy": "Older setup",
 }
 # Plain names for each direction on the sign-off form.
 DIRECTIONS = {
@@ -230,7 +229,7 @@ def _machine_action(request, dashboard, api):
     )
     op = post.get("action")
     revoked = machine["automation"]["state"] == "revoked"
-    revision = machine["activity_revision"] or 0
+    revision = machine["activity_revision"]
     if op in {"find-activities", "review-requirements", "review-release"}:
         if str(revision) != post.get("revision"):
             raise ConsoleError(
@@ -245,11 +244,7 @@ def _machine_action(request, dashboard, api):
         query = post.get("title", "")[:160]
         if op == "find-activities":
             return _machine_page(dashboard, api, machine, query, selected)
-        if (
-            not selected
-            and not machine["activities"]
-            and machine["automation"]["state"] != "legacy"
-        ):
+        if not selected and not machine["activities"]:
             _fail("Choose at least one CARE test for this analyzer.")
         state = {"selected": selected, "picks": {}, "query": query}
         return _review(request, dashboard, api, machine, state)
@@ -313,7 +308,7 @@ def _online(gateway):
 
 def _step(machine):
     """The first unfinished setup step for a bound analyzer."""
-    if machine["activity_revision"] is not None and not machine["activities"]:
+    if not machine["activities"]:
         return 3
     if machine["status"] == "draft":
         return 5 if (machine["commissioning"] or {}).get("connection_ok") else 4
@@ -359,7 +354,7 @@ def _facility_page(dashboard, api, params, catalog=True, step=None):
         tested = (machine["commissioning"] or {}).get("connection_ok")
         live = machine["status"] != "draft"
         done[2:] = [
-            machine["activity_revision"] is None or bool(machine["activities"]),
+            bool(machine["activities"]),
             bool(tested) or live,
             live,
         ]
@@ -654,119 +649,24 @@ def _hold(post):
     return post["paused"] == "yes"
 
 
-def _mapping_page(dashboard, api, identity="", query=""):
-    devices = [
-        d
-        for d in dashboard["devices"]
-        if d["activity_revision"] is None and d["automation"]["state"] != "revoked"
-    ]
-    machine = (
-        _find(devices, identity, "Choose a legacy instrument with individual mappings.")
-        if identity
-        else next(iter(devices), None)
-    )
-    context = {"manual_devices": devices, "machine": machine, "definition_query": query}
-    definitions = []
-    if machine and dashboard["permissions"]["approve"]:
-        definitions = api("lc-definitions", query={"title": query})["results"]
-        context.update(
-            assays=_profile(machine["profile"])["assays"],
-            outgoing=bool({"push", "query"}.intersection(machine["capabilities"])),
-            definitions=definitions,
-        )
-    if (
-        dashboard["mappings"]
-        and not definitions
-        and dashboard["permissions"]["approve"]
-    ):
-        # The history table names CARE tests even when no older-style analyzer is open.
+def _mapping_page(dashboard, api):
+    titles = {}
+    if dashboard["mappings"] and dashboard["permissions"]["approve"]:
         definitions = api("lc-definitions", query={"title": ""})["results"]
-    titles = {str(d["id"]): d["title"] for d in definitions}
-    devices_by_id = {str(d["id"]): d["name"] for d in dashboard["devices"]}
-    context["history"] = [
-        {
-            **row,
-            "machine_name": devices_by_id.get(str(row["device_id"])),
-            "definition_name": titles.get(
-                str(row["definition_id"]), "CARE test not found"
-            ),
-        }
-        for row in dashboard["mappings"]
-    ]
-    return context
-
-
-def _mapping_action(request, dashboard, api):
-    _require(dashboard, "approve")
-    post = request.POST
-    machine = _find(
-        dashboard["devices"], post.get("machine"), "Choose a legacy instrument."
-    )
-    if (
-        machine["activity_revision"] is not None
-        or machine["automation"]["state"] == "revoked"
-    ):
-        _fail("Update this analyzer’s test names and units in Facility setup.")
-    if post.get("action") == "save-mapping":
-        stamp = _unstamp(post.get("mapping_review", ""), "mapping")
-        if stamp["user"] != str(request.user.pk) or stamp["data"]["device_id"] != str(
-            machine["id"]
-        ):
-            _fail("Review this instrument’s mapping before approval.")
-        api.post("lc-mappings", data=stamp["data"])
-        return api.redirect("Mapping revision approved.", machine=machine["id"])
-    if post.get("action") != "review-mapping":
-        _fail("Choose a mapping approval action.")
-    context = _mapping_page(dashboard, api, machine["id"], post.get("title", "")[:160])
-    definition = _find(
-        context["definitions"],
-        post.get("definition_id"),
-        "Choose an active definition returned for this facility.",
-    )
-    assay = next(
-        (a for a in context["assays"] if a["code"] == post.get("source_code")), None
-    )
-    direction = post.get("direction")
-    if not assay or direction not in (
-        ["result", "order"] if context["outgoing"] else ["result"]
-    ):
-        _fail("Choose a supported assay and direction.")
-    method = (definition.get("method") or {}).get("code", "")
-    payload = {
-        "device_id": str(machine["id"]),
-        "definition_id": definition["id"],
-        "source_code": assay["code"],
-        "specimen_type": assay["specimen"],
-        "unit": assay["unit"],
-        "method": method,
-        "direction": direction,
-        "coding_system": "urn:ohc:lab-connect:" + machine["profile"],
+        titles = {str(d["id"]): d["title"] for d in definitions}
+    devices = {str(d["id"]): d["name"] for d in dashboard["devices"]}
+    return {
+        "history": [
+            {
+                **row,
+                "machine_name": devices.get(str(row["device_id"])),
+                "definition_name": titles.get(
+                    str(row["definition_id"]), "CARE test not found"
+                ),
+            }
+            for row in dashboard["mappings"]
+        ]
     }
-    # The history table is paginated. Approval must use the current revision of
-    # this exact source key, including zero for a genuinely new mapping.
-    payload["expected_version"] = (
-        Mapping.objects.filter(
-            device_id=machine["id"],
-            device__gateway__facility_id=api.facility_id,
-            device__gateway__tenant=tenant(),
-            direction=direction,
-            source_code=assay["code"],
-            specimen_type=assay["specimen"],
-            method=method,
-        )
-        .order_by("-version")
-        .values_list("version", flat=True)
-        .first()
-        or 0
-    )
-    context.update(
-        mapping=payload,
-        target=definition,
-        mapping_review=_stamp(
-            {"user": str(request.user.pk), "data": payload}, "mapping"
-        ),
-    )
-    return context
 
 
 def page_context(request, tab, dashboard, api, catalog=True, step=None):
@@ -785,17 +685,10 @@ def page_context(request, tab, dashboard, api, catalog=True, step=None):
         return context
     if tab == "settings":
         return _settings_page(dashboard, bool(request.GET.get("connect")))
-    return _mapping_page(
-        dashboard,
-        api,
-        request.GET.get("machine", ""),
-        request.GET.get("title", "")[:160],
-    )
+    return _mapping_page(dashboard, api)
 
 
 def action(request, tab, dashboard, api):
-    if tab == "mapping-approvals":
-        return _mapping_action(request, dashboard, api)
     step = None
     if tab == "facility-setup" and request.POST.get("action") in MACHINE_ACTIONS:
         result = _machine_action(request, dashboard, api)

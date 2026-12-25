@@ -15,7 +15,6 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
 
 from .activity_config import (
     activity_evidence,
@@ -123,19 +122,6 @@ class _SharedReads:
 
 def list_definitions(facility_uuid, title=""):
     return scoped(facility_uuid).definitions(title)
-
-
-def get_definition(device, definition_id):
-    matches = [
-        d
-        for d in list_definitions(device.gateway.facility_id)
-        if d["id"] == str(definition_id)
-    ]
-    if len(matches) != 1:
-        raise ValidationError(
-            "Choose an observation definition from this CARE facility."
-        )
-    return matches[0]
 
 
 def tube_for(facility_id, scanned, looked_up=None):
@@ -310,7 +296,7 @@ def specimen_matches(panel, tube):
 
 
 def approvals(device, panel, definition, tube):
-    if device.activity_revision is not None and not specimen_matches(panel, tube):
+    if not specimen_matches(panel, tube):
         return None
     specimen_type = (tube.get("specimen_type") or {}).get("code", "")
     method = (definition.get("method") or {}).get("code", "")
@@ -325,8 +311,7 @@ def approvals(device, panel, definition, tube):
     maps = [
         m
         for m in latest
-        if str(m.definition_id) == definition["id"]
-        and (approved is None or str(m.pk) in approved)
+        if str(m.definition_id) == definition["id"] and str(m.pk) in approved
     ]
     result = [m for m in maps if m.direction == "result"]
     order = [
@@ -341,8 +326,7 @@ def approvals(device, panel, definition, tube):
     if components:
         # One result mapping per component, each in its component's unit.
         if (
-            approved is None
-            or device.mode != "results"
+            device.mode != "results"
             or sorted(m.component_code for m in result) != sorted(components)
             or any(m.unit != components.get(m.component_code) for m in maps)
         ):
@@ -547,7 +531,7 @@ def _assays(device, owner, order, tube, panel, selection):
         or any(r["status"] == "final" for r in order.get("diagnostic_reports") or [])
     ):
         return []
-    if selection != "legacy" and not specimen_matches(panel, tube):
+    if not specimen_matches(panel, tube):
         warn(
             device,
             "specimen_requirement",
@@ -613,10 +597,9 @@ def _assays(device, owner, order, tube, panel, selection):
                 "Check order and result assay approvals.",
             )
         elif _routed(device, order, tube, panel, definition, peers):
-            if selection != "legacy":
-                approval.update(
-                    activity_definition_id=panel["id"], activity_approval=selection
-                )
+            approval.update(
+                activity_definition_id=panel["id"], activity_approval=selection
+            )
             assays.append(approval)
     return assays
 
@@ -642,9 +625,7 @@ def _project(device, owner, tube):
     for order in orders:
         if not order:
             continue
-        eligible = valid_order(order, owner, tube)
-        if eligible and device.activity_revision is not None:
-            eligible = order_in_scope(order)
+        eligible = valid_order(order, owner, tube) and order_in_scope(order)
         panel = care.panel(order) if eligible else None
         selection = activity_evidence(device, panel) if panel else None
         stale_message = "Review and approve the current CARE activity requirements."
@@ -682,14 +663,10 @@ def _project(device, owner, tube):
             "specimen_type": tube.get("specimen_type"),
             "panel": (panel or {}).get("id"),
             "panel_version": (panel or {}).get("version"),
+            # Changes when a panel is removed and approved again.
+            "activity_approval": selection,
+            "specimen_definition": (tube.get("specimen_definition") or {}).get("id"),
         }
-        # Preserve existing digests for a migrated mapping-only deployment.
-        # Per-panel approval identity changes when a panel is removed/re-added.
-        if device.activity_revision is not None:
-            observed["activity_approval"] = selection
-            observed["specimen_definition"] = (
-                tube.get("specimen_definition") or {}
-            ).get("id")
         token = hashlib.sha256(
             json.dumps(observed, sort_keys=True).encode()
         ).hexdigest()
@@ -757,7 +734,7 @@ def _order_rows(device, discovery_cache=None):
     cache = discovery_cache if discovery_cache is not None else {}
     slugs = activity_slugs(device)
     discovered: dict[str, str | None] = {}
-    for slug in [None] if slugs is None else sorted(set(slugs)):
+    for slug in sorted(set(slugs)):
         key = (device.gateway.tenant, care.facility, slug)
         if key not in cache:
             cache[key] = care.discovery(slug)

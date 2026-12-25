@@ -285,17 +285,6 @@ class IgnoreInput(Input):
     )
 
 
-class MappingInput(EdgeDevice):
-    expected_version = s.IntegerField(min_value=0, required=False)
-    direction = s.ChoiceField(["order", "result"])
-    source_code = s.CharField(max_length=80)
-    definition_id = s.UUIDField()
-    unit = s.CharField(max_length=100, allow_blank=True)
-    specimen_type = s.CharField(max_length=100)
-    method = s.CharField(max_length=100, allow_blank=True)
-    coding_system = s.CharField(max_length=255)
-
-
 class Reason(Input):
     reason = s.CharField(max_length=500)
 

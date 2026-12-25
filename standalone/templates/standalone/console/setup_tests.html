@@ -3,11 +3,10 @@
 {% if revoked %}<div class="alert"><strong>Lab PC connection revoked</strong><p>This analyzer’s lab PC is no longer authorized.{% if machine.activities %} Remove its saved tests before connecting it to a new lab PC.{% else %} Reconnect the lab PC in Settings.{% endif %}</p></div>{% endif %}
 {% if not permissions.approve %}<p class="muted">Changing tests requires an operator with approval permission.</p>
 {% elif plan %}{% include "standalone/console/setup_requirements.html" %}
-{% elif revoked %}{% if machine.activities %}<form method="post">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="revision" value="{{ machine.activity_revision|default:0 }}"><button class="btn btn-secondary" name="action" value="review-release">Review release of all tests</button></form>{% endif %}
-{% elif machine.activity_revision is None %}<p>This analyzer was set up the older way, one test at a time. Manage its tests in <a href="{{ console_path }}?tab=mapping-approvals&amp;machine={{ machine.id }}">Mapping approvals</a>.</p>
+{% elif revoked %}{% if machine.activities %}<form method="post">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="revision" value="{{ machine.activity_revision }}"><button class="btn btn-secondary" name="action" value="review-release">Review release of all tests</button></form>{% endif %}
 {% else %}
   <form method="post" class="stack" aria-label="CARE tests">
-    {% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="revision" value="{{ machine.activity_revision|default:0 }}">
+    {% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="revision" value="{{ machine.activity_revision }}">
     <div class="row"><div class="field"><label for="f-title">Find CARE tests</label><input type="search" id="f-title" name="title" maxlength="160" value="{{ activity_query }}" aria-describedby="f-title-hint"><small class="muted" id="f-title-hint">Search by name, for example CBC.</small></div><button class="btn btn-secondary" name="action" value="find-activities">Search</button></div>
     <fieldset class="stack"><legend>CARE tests at this facility</legend>
       {% for item in options %}<label><input type="checkbox" name="activity" value="{{ item.value }}"{% if item.selected %} checked{% endif %}> <strong>{{ item.title }}</strong>{% if item.version %} <small class="muted">v{{ item.version }}</small>{% endif %}</label>

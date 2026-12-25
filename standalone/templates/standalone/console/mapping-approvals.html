@@ -8,33 +8,6 @@
   <p>Review each analyzer’s tests and units together in Facility setup.</p>
   <p><a class="btn btn-secondary" href="{{ console_path }}?tab=facility-setup">Open Facility setup</a></p>
 </section>
-{% if manual_devices %}
-<section class="panel stack" aria-labelledby="mapping-heading">
-  <h2 id="mapping-heading">Match one analyzer test at a time</h2>
-  <form method="get" class="row"><input type="hidden" name="tab" value="mapping-approvals">
-    <label class="field">Analyzer<select aria-label="Analyzer" name="machine">{% for d in manual_devices %}<option value="{{ d.id }}"{% if d.id == machine.id %} selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></label>
-    <label class="field">Find CARE test<input type="search" name="title" maxlength="160" placeholder="Search by title" value="{{ definition_query }}"></label><button class="btn btn-secondary">Find CARE tests</button>
-  </form>
-  <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="title" value="{{ definition_query }}">
-    <div class="row">
-      <label class="field">Direction<select aria-label="Direction" name="direction"><option value="result">Incoming result</option>{% if outgoing %}<option value="order">Outgoing order</option>{% endif %}</select></label>
-      <label class="field">Analyzer test<select aria-label="Analyzer test" name="source_code" required><option value="">Choose analyzer test</option>{% for a in assays %}<option value="{{ a.code }}">{{ a.code }} · {{ a.specimen }} · {{ a.unit }}</option>{% endfor %}</select></label>
-      <label class="field">CARE test result<select aria-label="CARE test result" name="definition_id" required><option value="">Choose CARE test result</option>{% for d in definitions %}<option value="{{ d.id }}">{{ d.title }} · {{ d.slug }}</option>{% endfor %}</select></label>
-    </div>
-    <div><button class="btn btn-secondary" name="action" value="review-mapping">Review match</button></div>
-  </form>
-  {% if mapping %}
-    <section class="stack" aria-label="Match preview">
-      <h3>Match preview</h3><p><strong>{{ mapping.source_code }}</strong> · {{ mapping.direction|status_label }} · {{ target.title }}</p>
-      <dl><dt>Specimen</dt><dd>{{ mapping.specimen_type }}</dd><dt>Analyzer unit</dt><dd>{{ mapping.unit }}</dd><dt>CARE unit</dt><dd>{{ target.permitted_unit.code|default:"Unspecified" }}</dd>
-        <dt>Method</dt><dd>{{ mapping.method|default:"Unspecified" }}</dd><dt>CARE coding standard</dt><dd>{{ target.code.system|default:"Unspecified" }}</dd></dl>
-      <form method="post">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="mapping_review" value="{{ mapping_review }}">
-        <button class="btn" name="action" value="save-mapping">Approve match</button>
-      </form>
-    </section>
-  {% endif %}
-</section>
-{% endif %}
 {% endif %}
 <section class="panel stack" aria-labelledby="approved-heading">
   <h2 id="approved-heading">Approved matches</h2>

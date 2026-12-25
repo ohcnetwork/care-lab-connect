@@ -62,31 +62,13 @@ def validate_site(config):
         or ("push" in caps) != ("push_address" in con)
     ):
         raise ProtocolError("profile_connection_mismatch")
-    if "activities" in config:
-        selected = config["activities"]
-        if any(
-            len({a[key] for a in selected}) != len(selected) for key in ("id", "slug")
-        ):
-            raise ProtocolError("ambiguous_site_activity")
-        overrides = config.get("overrides", [])
-        if len({r["definition_id"] for r in overrides}) != len(overrides):
-            raise ProtocolError("ambiguous_site_override")
-        codes = {a["code"] for a in profile["assays"]}
-        if any(r["source_code"] not in codes for r in overrides):
-            raise ProtocolError("unqualified_site_assay")
-        return config
-    if ("query" in caps or "push" in caps) != bool(config["order_mappings"]):
-        raise ProtocolError("order_mapping_direction_mismatch")
-    assays = {(a["code"], a["specimen"]): a["unit"] for a in profile["assays"]}
-    for direction in ("order_mappings", "result_mappings"):
-        seen = set()
-        for row in config[direction]:
-            key = (row["source_code"], row["specimen_type"])
-            if key + (row["method"],) in seen:
-                raise ProtocolError("ambiguous_site_mapping")
-            seen.add(key + (row["method"],))
-            if row["coding_system"] != "urn:ohc:lab-connect:" + profile["id"]:
-                raise ProtocolError("incorrect_source_coding_system")
-            if assays.get(key) != row["unit"]:
-                raise ProtocolError("unqualified_site_assay")
+    selected = config["activities"]
+    if any(len({a[key] for a in selected}) != len(selected) for key in ("id", "slug")):
+        raise ProtocolError("ambiguous_site_activity")
+    overrides = config.get("overrides", [])
+    if len({r["definition_id"] for r in overrides}) != len(overrides):
+        raise ProtocolError("ambiguous_site_override")
+    codes = {a["code"] for a in profile["assays"]}
+    if any(r["source_code"] not in codes for r in overrides):
+        raise ProtocolError("unqualified_site_assay")
     return config

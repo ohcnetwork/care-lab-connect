@@ -494,17 +494,13 @@ class ActivityApprovals(SetupActivities, APITestCase):
         self.assertEqual(len(preview["blockers"]), 6)
         self.assertIn("results-only machine", preview["blockers"][0])
 
-    def test_new_devices_require_selection_and_legacy_devices_keep_prior_policy(self):
+    def test_new_devices_require_selection_before_activation(self):
         self.assertIsNone(activity_evidence(self.device, self.panel))
         path = self.base + f"devices/{self.device.pk}/activate/"
         self.assertEqual(
             self.client.post(path, {"level": "simulated"}, format="json").status_code,
             400,
         )
-        Device.objects.filter(pk=self.device.pk).update(activity_revision=None)
-        self.device.refresh_from_db()
-        self.assertEqual(activity_evidence(self.device, self.panel), "legacy")
-        self.assertIsNone(activity_slugs(self.device))
         self.confirm(self.selection())
         self.device.refresh_from_db()
         self.assertEqual(activity_slugs(self.device), [])
@@ -522,7 +518,6 @@ class ActivityApprovals(SetupActivities, APITestCase):
             mode="query",
             capabilities=["query", "results"],
             connection={},
-            activity_revision=None,
         )
         self.path = self.base + f"devices/{self.device.pk}/activities/"
         self.assertIsNone(activity_evidence(self.device, self.panel))
@@ -531,7 +526,7 @@ class ActivityApprovals(SetupActivities, APITestCase):
         self.assertEqual(self.confirm(selected, preview).status_code, 400)
         another = self.activity("other-panel", [self.wbc])
         self.panels["other-panel"] = another
-        self.assertEqual(activity_evidence(self.device, another), "legacy")
+        self.assertIsNone(activity_evidence(self.device, another))
         self.assertEqual(self.confirm(self.selection(another)).status_code, 200)
         self.actor.groups.add(
             Group.objects.get_or_create(name=role_names()["manage"])[0]

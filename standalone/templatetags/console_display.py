@@ -23,7 +23,6 @@ LABELS = {
     "active": "Live",
     "needs_activity": "Needs tests checked",
     "commissioning": "Test sample",
-    "legacy": "Older setup",
     "revoked": "Revoked",
     "sent": "Offered to analyzer",
     "transmitting": "Sending to analyzer",

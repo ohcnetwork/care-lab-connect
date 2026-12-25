@@ -105,10 +105,6 @@ def work_context(dashboard, api, *, search="", instrument=""):
                 if origin
                 else "",
                 "reports": list(reports.get(str(item["id"]), {}).values()),
-                "can_send": dashboard["permissions"]["review"]
-                and item["status"] == "available"
-                and "push" in device.get("capabilities", [])
-                and (device.get("automation") or {}).get("state", "legacy") == "legacy",
                 "can_rerun": dashboard["permissions"]["review"]
                 and item["status"] in REPEATABLE,
             }
@@ -489,19 +485,16 @@ def action(request, tab, dashboard, api):
             },
         )
         return api.redirect("Issue resolution recorded.")
-    if name in {"send", "prepare-rerun", "rerun"}:
+    if name in {"prepare-rerun", "rerun"}:
         pk = identifier(posted.get("assignment_id"))
         context = work_context(dashboard, api)
         work = next((r for r in context["work_rows"] if str(r["id"]) == pk), None)
-        if not work or not work["can_send" if name == "send" else "can_rerun"]:
+        if not work or not work["can_rerun"]:
             raise ConsoleError(
                 409, "Refresh the worklist and check this sample's current status."
             )
         if name == "prepare-rerun":
             return {**context, "repeat_work": work}
-        if name == "rerun":
-            api.post("lc-rerun", pk=pk, data={"reason": posted.get("reason", "")})
-            return api.redirect("A separate rerun was authorized.")
-        api.post("lc-send", pk=pk)
-        return api.redirect("Order queued for the analyzer.")
+        api.post("lc-rerun", pk=pk, data={"reason": posted.get("reason", "")})
+        return api.redirect("A separate rerun was authorized.")
     raise ConsoleError(400, "Unknown worklist action.")
