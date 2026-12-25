@@ -55,7 +55,7 @@ pre { white-space: pre-wrap; }
 .page > .alert { margin-bottom: 1rem; }
 .alert ul { margin: .25rem 0; }
 .alert[role="alert"] { background: var(--danger-bg); color: var(--danger-fg); }
-.table-wrap { overflow: auto; max-width: 100%; }
+.table-wrap { position: relative; overflow: auto; max-width: 100%; }
 table { width: 100%; border-collapse: collapse; font-size: .865rem; text-align: left; }
 th, td { padding: .7rem .75rem; border-bottom: 1px solid var(--border); vertical-align: middle; overflow-wrap: anywhere; }
 thead th { font-size: .775rem; color: var(--soft-foreground); font-weight: 600; background: var(--soft-background); }
