@@ -69,6 +69,20 @@ The CARE logo by the clock (it may be under the **^** arrow) shows whether Lab C
 
 Right-click it for **Open console** or **Quit**. It only reports; it never starts or stops anything.
 
+## Support commands
+
+Open PowerShell with **Run as administrator** and use `lc`. It finds the settings file and Docker project itself; nothing needs setting first.
+
+| Command | What it does |
+| --- | --- |
+| `lc status` | Gateway service, containers, gateway check-in, newest result per analyzer, samples held. No patient data. |
+| `lc logs [web\|worker\|gateway] [minutes]` | Logs for the last 30 minutes (or the number given). No name: web and worker. `gateway` shows the service's starts, stops and crashes from Windows; the gateway keeps no log file. |
+| `lc ps` | The Docker containers. |
+| `lc restart web\|worker\|all` | Restart one container, or web, worker and the gateway service. |
+| `lc shell` | Django shell in the worker. Also takes a script: `Get-Content check.py \| lc shell`. |
+
+`lc` works after 2-setup in any new window. In a window opened before that, run `C:\LabConnect\bin\lc.cmd status`. Running `C:\LabConnect\lc.ps1` directly needs `powershell -ExecutionPolicy Bypass -File C:\LabConnect\lc.ps1 status`, because Windows blocks scripts by default.
+
 ## Where things are
 
 | What | Where |
@@ -79,14 +93,9 @@ Right-click it for **Open console** or **Quit**. It only reports; it never start
 | Gateway service | `CareLabConnect` in Services |
 | HTTPS service | `caddy` in Services |
 | Status icon | `C:\LabConnect\labconnect-tray.exe` |
+| Support command | `C:\LabConnect\lc.ps1` (`lc` runs it via `C:\LabConnect\bin\lc.cmd`) |
 
 ## Keep in mind
 
 - Docker Desktop starts at sign-in. The PC must stay signed in for the server to run.
 - Server updates are manual: replace `C:\LabConnect\src` with the new release, then run 2-setup from the new release's setup bundle.
-- Logs (PowerShell):
-
-  ```powershell
-  $env:LABCONNECT_ENV_FILE='C:\LabConnect\private\labconnect.env'
-  docker compose -p labconnect --env-file $env:LABCONNECT_ENV_FILE -f C:\LabConnect\src\deploy\standalone\compose.yaml logs --tail 200 web worker
-  ```

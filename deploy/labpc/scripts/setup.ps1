@@ -236,6 +236,18 @@ localhost {
     }
     Write-Host "Backups go to $Backups (kept 14 days). Copy them off this PC regularly."
 
+    Step 'Support command'
+    # lc.cmd sits alone on PATH so "lc" runs it, not lc.ps1, which the default execution policy blocks.
+    $bin = Join-Path $Root 'bin'
+    New-Item -ItemType Directory -Force -Path $bin | Out-Null
+    Copy-Item (Join-Path $Bundle 'scripts\lc.ps1') $Root -Force
+    Copy-Item (Join-Path $Bundle 'scripts\lc.cmd') $bin -Force
+    $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    if (($machinePath -split ';') -notcontains $bin) {
+        [Environment]::SetEnvironmentVariable('Path', "$machinePath;$bin", 'Machine')
+    }
+    Write-Host 'In a new admin PowerShell, run: lc status'
+
     Write-Host ''
     Write-Host 'SETUP COMPLETE' -ForegroundColor Green
     Write-Host "1. Open $Url and sign in as $user."
