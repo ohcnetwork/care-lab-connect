@@ -3,7 +3,7 @@
 {% block content %}
 <div class="stack">
 {% if confirm_gateway %}
-<section class="panel stack" aria-labelledby="confirm-heading">
+<section class="card stack" aria-labelledby="confirm-heading">
   <h2 id="confirm-heading">{% if gateway_operation == "rotate" %}Issue a new connection code for{% else %}Disconnect{% endif %} {{ confirm_gateway.name }}?</h2>
   <p>{% if gateway_operation == "rotate" %}The lab PC stops working until the new code is entered on it.{% else %}The lab PC stops sending results until it is connected again with a new code.{% endif %}</p>
   <form method="post" class="row">{% csrf_token %}<input type="hidden" name="gateway" value="{{ confirm_gateway.id }}">
@@ -12,8 +12,8 @@
   </form>
 </section>
 {% else %}
-<section class="panel stack" aria-labelledby="gateways-heading">
-  <div class="panel-head"><div><h2 id="gateways-heading">Lab PC connections</h2><p class="muted">Each lab PC runs a gateway that passes analyzer results to Lab Connect.</p></div>
+<section class="stack" aria-labelledby="gateways-heading">
+  <div class="section-head"><div><h2 id="gateways-heading">Lab PC connections</h2><p class="muted">Each lab PC runs a gateway that passes analyzer results to Lab Connect.</p></div>
     {% if permissions.manage and not connect and not issued %}<a class="btn btn-secondary" href="{{ console_path }}?tab=settings&amp;connect=1">Connect another lab PC</a>{% endif %}</div>
   {% if dashboard.gateways %}<div class="table-wrap"><table><thead><tr><th scope="col">Lab PC</th><th scope="col">Last contact</th><th scope="col">Status</th>{% if permissions.manage %}<th scope="col"><span class="sr-only">Actions</span></th>{% endif %}</tr></thead>
   <tbody>{% for g in dashboard.gateways %}<tr>
@@ -26,7 +26,7 @@
   </tr>{% endfor %}</tbody></table></div>{% else %}<p class="muted">No lab PCs connected.</p>{% endif %}
 </section>
 {% if connect or issued %}
-<section class="panel stack" aria-labelledby="connect-heading">
+<section class="card stack" aria-labelledby="connect-heading">
   <h2 id="connect-heading">{% if connect %}Connect another lab PC{% else %}New connection code{% endif %}</h2>
   {% if not issued %}<p>Get a one-time code, then enter it when setting up that computer.</p>{% endif %}
   {% include "standalone/console/setup_enrol.html" with hide_url=console_path|add:"?tab=settings" %}
@@ -34,8 +34,8 @@
 </section>
 {% endif %}
 {% if permissions.manage and holds %}
-<section class="panel stack" aria-labelledby="profiles-heading">
-  <div class="panel-head"><div><h2 id="profiles-heading">Holds by analyzer model</h2><p class="muted">Pause every analyzer of one model at once, for example after a recall notice.</p></div></div>
+<section class="stack" aria-labelledby="profiles-heading">
+  <div class="section-head"><div><h2 id="profiles-heading">Holds by analyzer model</h2><p class="muted">Pause every analyzer of one model at once, for example after a recall notice.</p></div></div>
   <div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">Analyzers</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     <tbody>{% for h in holds %}<tr><th scope="row">{{ h.id|analyzer_model }}</th><td>{{ h.names|join:", " }}</td><td>{% if h.paused %}<span class="badge warning">Paused</span>{% else %}<span class="badge success">Running</span>{% endif %}</td>
       <td><form method="post" class="row-actions">{% csrf_token %}<input type="hidden" name="profile" value="{{ h.id }}"><input type="hidden" name="paused" value="{% if h.paused %}no{% else %}yes{% endif %}">

@@ -3,13 +3,13 @@
 {% block content %}
 <div class="stack">
 {% if permissions.approve %}
-<section class="panel stack" aria-labelledby="activity-mapping-heading">
+<section class="stack" aria-labelledby="activity-mapping-heading">
   <h2 id="activity-mapping-heading">Matching by CARE test</h2>
   <p>Review each analyzer’s tests and units together in Facility setup.</p>
   <p><a class="btn btn-secondary" href="{{ console_path }}?tab=facility-setup">Open Facility setup</a></p>
 </section>
 {% endif %}
-<section class="panel stack" aria-labelledby="approved-heading">
+<section class="stack" aria-labelledby="approved-heading">
   <h2 id="approved-heading">Approved matches</h2>
   {% if history %}<div class="table-wrap"><table><thead><tr><th scope="col">Analyzer</th><th scope="col">Direction</th><th scope="col">Analyzer test</th><th scope="col">CARE test result</th><th scope="col">Specimen · unit</th><th scope="col">Version</th></tr></thead>
   <tbody>{% for m in history %}<tr><th scope="row">{{ m.machine_name }}</th><td>{{ m.direction|status_label }}</td><td>{{ m.source_code }}</td><td>{{ m.definition_name }}</td><td>{{ m.specimen_type }} · {{ m.unit }}</td><td>v{{ m.version }}</td></tr>{% endfor %}</tbody></table></div>

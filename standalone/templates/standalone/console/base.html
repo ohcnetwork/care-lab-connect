@@ -11,32 +11,21 @@
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
-<header class="masthead">
-  <div class="masthead-inner">
-    <a class="brand" href="/" aria-label="Lab Connect home">
-      <img src="/static/standalone/care-logo.svg" width="80" height="21" alt="CARE">
-      <span>Lab Connect</span>
-    </a>
-    {% if username %}
-      <div class="session">
-        <span class="user-name">{{ username }}</span>
-        <form method="post" action="/logout">{% csrf_token %}<button class="btn btn-secondary btn-small" type="submit">Sign out</button></form>
-      </div>
-    {% endif %}
-  </div>
-</header>
 {% if tabs %}
 <div class="workspace">
   <aside class="sidebar">
+    <a class="brand" href="/" aria-label="Lab Connect home"><img src="/static/standalone/care-logo.svg" width="80" height="21" alt="CARE">Lab Connect</a>
     <div class="facility" aria-label="Organization and facility">
       <strong>{{ facility_name }}</strong>
       <span title="{{ tenant }}">{{ tenant }}</span>
     </div>
     <nav aria-label="Lab Connect sections" class="site-nav">
       {% for item in tabs %}
-        <a href="{{ item.url }}"{% if item.key == tab %} aria-current="page"{% endif %}>{{ item.label }}</a>
+        <a href="{{ item.url }}"{% if item.key == tab %} aria-current="page"{% endif %}><svg aria-hidden="true"><use href="/static/standalone/nav.svg#{{ item.key }}"/></svg>{{ item.label }}</a>
       {% endfor %}
     </nav>
+    <form class="session" method="post" action="/logout">{% csrf_token %}{{ username }}<button class="btn btn-secondary btn-small" type="submit">Sign out</button></form>
+    <a class="legal" href="/THIRD_PARTY_NOTICES.txt">Third-party notices</a>
   </aside>
   <main id="main-content" class="page" tabindex="-1">
     <header class="page-head">
@@ -45,11 +34,12 @@
     </header>
 {% else %}
   <main id="main-content" class="public-page" tabindex="-1">
+    <a class="brand" href="/" aria-label="Lab Connect home"><img src="/static/standalone/care-logo.svg" width="80" height="21" alt="CARE">Lab Connect</a>
 {% endif %}
     {% for message in messages %}<p class="alert success" role="status">{{ message }}</p>{% endfor %}
     {% block content %}{% endblock %}
+    {% if not tabs %}<a class="legal" href="/THIRD_PARTY_NOTICES.txt">Third-party notices</a>{% endif %}
   </main>
 {% if tabs %}</div>{% endif %}
-<footer class="legal"><a href="/THIRD_PARTY_NOTICES.txt">Third-party notices</a></footer>
 </body>
 </html>

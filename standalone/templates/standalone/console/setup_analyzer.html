@@ -15,19 +15,15 @@
   </form>
   <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="profile" value="{{ profile.id }}">
     <p>Model: <strong>{{ profile.model }}</strong></p>
-    <div class="row">
-      <div class="field"><label for="f-name">Analyzer name</label><input id="f-name" name="name" maxlength="120" required aria-describedby="f-name-hint"><small class="muted" id="f-name-hint">What the lab calls it, for example Hematology 1.</small></div>
-      <label class="field">Lab PC<select name="gateway" required>{% if available_gateways|length != 1 %}<option value="">Choose the lab PC</option>{% endif %}{% for g in available_gateways %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select></label>
-      <label class="field">Workflow<select name="mode">{% for key,label,draft in modes %}<option value="{{ key }}"{% if key == default_mode %} selected{% endif %}>{{ label }}{% if draft %} (not yet verified){% endif %}</option>{% endfor %}</select></label>
-    </div>
+    <div class="field"><label for="f-name">Analyzer name</label><input id="f-name" name="name" maxlength="120" required aria-describedby="f-name-hint"><small class="muted" id="f-name-hint">What the lab calls it, for example Hematology 1.</small></div>
+    <label class="field">Lab PC<select name="gateway" required>{% if available_gateways|length != 1 %}<option value="">Choose the lab PC</option>{% endif %}{% for g in available_gateways %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select></label>
+    <label class="field">Workflow<select name="mode">{% for key,label,draft in modes %}<option value="{{ key }}"{% if key == default_mode %} selected{% endif %}>{{ label }}{% if draft %} (not yet verified){% endif %}</option>{% endfor %}</select></label>
     {% if profile.transport == "serial-astm" %}
-      <div class="field"><label for="f-port">Serial port</label><input id="f-port" name="port" required aria-describedby="f-port-hint"><small class="muted" id="f-port-hint">For example COM3 on Windows. The cable runs at 9600 baud, 8N1.</small></div>
+    <div class="field"><label for="f-port">Serial port</label><input id="f-port" name="port" required aria-describedby="f-port-hint"><small class="muted" id="f-port-hint">For example COM3 on Windows. The cable runs at 9600 baud, 8N1.</small></div>
     {% else %}
-      <div class="row">
-        <div class="field"><label for="f-listen">Listen on (address:port)</label><input id="f-listen" name="listen" required aria-describedby="f-listen-hint"><small class="muted" id="f-listen-hint">Use 0.0.0.0:2575 when the analyzer sends straight to this PC. Use 127.0.0.1:2575 when a vendor relay on this PC passes the messages on.</small></div>
-        <div class="field"><label for="f-peer_ip">Analyzer IP address</label><input id="f-peer_ip" name="peer_ip" required aria-describedby="f-peer_ip-hint"><small class="muted" id="f-peer_ip-hint">Shown in the analyzer’s network or LIS settings. If it’s wrong, the test-sample step shows the address it really sent from.</small></div>
-        {% if profile.transport != "tcp-astm" and profile.capabilities.push.supported %}<div class="field"><label for="f-push_address">Push destination (address:port)</label><input id="f-push_address" name="push_address" aria-describedby="f-push_address-hint"><small class="muted" id="f-push_address-hint">Only for automatic order delivery.</small></div>{% endif %}
-      </div>
+    <div class="field"><label for="f-listen">Listen on (address:port)</label><input id="f-listen" name="listen" required aria-describedby="f-listen-hint"><small class="muted" id="f-listen-hint">Use 0.0.0.0:2575 when the analyzer sends straight to this PC. Use 127.0.0.1:2575 when a vendor relay on this PC passes the messages on.</small></div>
+    <div class="field"><label for="f-peer_ip">Analyzer IP address</label><input id="f-peer_ip" name="peer_ip" required aria-describedby="f-peer_ip-hint"><small class="muted" id="f-peer_ip-hint">Shown in the analyzer’s network or LIS settings. If it’s wrong, the test-sample step shows the address it really sent from.</small></div>
+    {% if profile.transport != "tcp-astm" and profile.capabilities.push.supported %}<div class="field"><label for="f-push_address">Push destination (address:port)</label><input id="f-push_address" name="push_address" aria-describedby="f-push_address-hint"><small class="muted" id="f-push_address-hint">Only for automatic order delivery.</small></div>{% endif %}
     {% endif %}
     <div><button class="btn" name="action" value="bind">Add analyzer</button></div>
   </form>

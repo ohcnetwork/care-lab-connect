@@ -1,10 +1,9 @@
 {% load console_display %}
 {% with t=machine.telemetry c=machine.connection %}
-<section class="card" aria-labelledby="link-heading">
-  <div class="card-head"><h3 id="link-heading">Connection</h3>
+<section class="card stack" aria-labelledby="link-heading">
+  <div class="section-head"><h3 id="link-heading">Connection</h3>
     {% if c.transport != "astm-serial" %}<span class="row">{% if t.listening %}<span class="badge success">Listening on {{ c.listen }}</span>{% elif t.last_error == "port_in_use" %}<span class="badge danger">Port blocked</span>{% else %}<span class="badge warning">Not listening yet</span>{% endif %}
       {% if t.connected %}<span class="badge success">Analyzer connected</span>{% else %}<span class="badge">Waiting for the analyzer</span>{% endif %}</span>{% endif %}</div>
-  <div class="card-body stack">
   {% if c.transport != "astm-serial" %}
     <dl class="facts"><dt>Analyzer IP</dt><dd>{{ c.peer_ip }}</dd><dt>Last message</dt><dd>{{ t.last_message_at|display_time|default:"None yet" }}</dd></dl>
     {% if t.last_error == "port_in_use" %}<div class="alert" role="alert"><strong>Port {{ c.listen }} is in use by another program on the lab PC.</strong><p>This is often the vendor’s own LIS software. Close it, or choose a free port below and set the same port on the analyzer.</p></div>{% endif %}
@@ -19,6 +18,5 @@
         <button class="btn btn-secondary" name="action" value="edit-connection">Save connection</button>
       </form></details>{% endif %}
   {% else %}<p class="muted">Serial port {{ c.port }}{% if t.connected %} · analyzer connected{% endif %}</p>{% endif %}
-  </div>
 </section>
 {% endwith %}

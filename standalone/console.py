@@ -39,6 +39,8 @@ ASSETS = {
     "console.css": "text/css; charset=utf-8",
     "care-tokens.css": "text/css; charset=utf-8",
     "care-logo.svg": "image/svg+xml",
+    "nav.svg": "image/svg+xml",
+    "figtree.woff2": "font/woff2",
     "THIRD_PARTY_NOTICES.txt": "text/plain; charset=utf-8",
 }
 

@@ -8,8 +8,8 @@
     <div><dt>Oldest waiting</dt><dd>{{ oldest_pending }}</dd></div>
     <div><dt>Problems to review</dt><dd>{{ open_issues|length }}</dd></div>
   </dl>
-  <section class="panel" aria-labelledby="automatic">
-    <div class="panel-head"><h2 id="automatic">Automatic operation</h2>
+  <section class="stack" aria-labelledby="automatic">
+    <div class="section-head"><h2 id="automatic">Automatic operation</h2>
       {% if permissions.approve %}<a class="btn btn-secondary btn-small" href="?tab=facility-setup">Set up analyzers</a>{% endif %}
     </div>
     {% if instruments %}
@@ -27,8 +27,8 @@
     <p class="empty">Add an analyzer in <a href="?tab=facility-setup">Facility setup</a> to start automatic work.</p>
     {% endif %}
   </section>
-  <section class="panel" aria-labelledby="instruments-heading">
-    <div class="panel-head"><h2 id="instruments-heading">Analyzers</h2></div>
+  <section class="stack" aria-labelledby="instruments-heading">
+    <div class="section-head"><h2 id="instruments-heading">Analyzers</h2></div>
     {% if instruments %}<div class="table-wrap"><table class="stack-narrow" aria-labelledby="instruments-heading">
       <thead><tr><th scope="col">Analyzer</th><th scope="col">Verified</th><th scope="col">Connection</th><th scope="col">Last result received</th><th scope="col">Waiting</th></tr></thead>
       <tbody>{% for d in instruments %}<tr>
@@ -40,8 +40,8 @@
       </tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="empty">No analyzers have been assigned to this facility.</p>{% endif %}
   </section>
-  <section class="panel" aria-labelledby="exceptions-heading">
-    <div class="panel-head"><h2 id="exceptions-heading">Problems needing review</h2></div>
+  <section class="stack" aria-labelledby="exceptions-heading">
+    <div class="section-head"><h2 id="exceptions-heading">Problems needing review</h2></div>
     {% if open_issues %}<div class="table-wrap"><table aria-labelledby="exceptions-heading">
       <thead><tr><th scope="col">Analyzer</th><th scope="col">Problem</th><th scope="col">Next step</th></tr></thead>
       <tbody>{% for issue in open_issues %}<tr>
@@ -51,8 +51,8 @@
       </tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="empty">No open problems.</p>{% endif %}
   </section>
-  <section class="panel" aria-labelledby="receipts-heading">
-    <div class="panel-head"><h2 id="receipts-heading">Recent messages from analyzers</h2></div>
+  <section class="stack" aria-labelledby="receipts-heading">
+    <div class="section-head"><h2 id="receipts-heading">Recent messages from analyzers</h2></div>
     {% if recent_receipts %}<div class="table-wrap"><table aria-labelledby="receipts-heading">
       <thead><tr><th scope="col">Analyzer</th><th scope="col">Message ID</th><th scope="col">Received</th><th scope="col">Status</th></tr></thead>
       <tbody>{% for r in recent_receipts %}<tr><th scope="row">{{ r.instrument }}</th><td class="mono">{{ r.id }}</td><td>{{ r.received_at|display_time }}</td><td><span class="badge {{ r.status|status_tone }}">{{ r.status|status_label }}</span></td></tr>{% endfor %}</tbody>
