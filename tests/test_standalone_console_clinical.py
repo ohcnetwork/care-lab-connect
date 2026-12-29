@@ -179,6 +179,7 @@ class ClinicalConsoleTests(TestCase):
 
         ago = timezone.now() - timedelta(minutes=45)
         Device.objects.filter(pk=self.dev.pk).update(created_at=ago)
+        Gateway.objects.filter(pk=self.dev.gateway_id).update(last_seen=timezone.now())
         self.assertEqual(silent(), [], "work collected just now")
         Assignment.objects.filter(pk=self.work.pk).update(created_at=ago)
         self.assertEqual(silent(), [{"name": "Synthetic CBC", "minutes": 45}])
