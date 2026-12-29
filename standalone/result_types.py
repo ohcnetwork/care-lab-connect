@@ -33,17 +33,13 @@ def unsupported(title, target):
     return ""
 
 
-def describe(title, target, code, analyzer_unit):
-    """Step 3 reason line for an approved or matched pair: what CARE takes, what the analyzer sends."""
+def describe(title, target, analyzer_unit):
+    """Step 3 note for a matched pair, only where CARE takes something other than a plain number."""
     kind, unit = _care(target)
-    sends = f"analyzer {code} sends " + (analyzer_unit or "no unit")
     if kind in TEXT:
-        extra = f" with '{analyzer_unit}' added" if analyzer_unit and not unit else ""
-        return (
-            f"CARE {title} is text; {sends} — will post as text{extra}, '<'/'>' kept."
-        )
-    whole = "whole numbers" if kind == "integer" else "numbers"
-    return f"CARE {title} is a number; {sends} — posts {whole}, holds '<'/'>' and text."
+        extra = f" with {analyzer_unit} added" if analyzer_unit and not unit else ""
+        return f"CARE {title} is text, so values like <5 are sent as written{extra}."
+    return "CARE takes whole numbers only." if kind == "integer" else ""
 
 
 def post_value(title, target, source):

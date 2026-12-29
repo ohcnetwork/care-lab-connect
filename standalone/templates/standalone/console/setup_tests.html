@@ -7,10 +7,10 @@
 {% else %}
   <form method="post" class="stack" aria-label="CARE tests">
     {% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="revision" value="{{ machine.activity_revision }}">
-    <div class="row"><div class="field"><label for="f-title">Find CARE tests</label><input type="search" id="f-title" name="title" maxlength="160" value="{{ activity_query }}" aria-describedby="f-title-hint"><small class="muted" id="f-title-hint">Search by name, for example CBC.</small></div><button class="btn btn-secondary" name="action" value="find-activities">Search</button></div>
+    <div class="row"><div class="field"><label for="f-title">Find CARE tests</label><input type="search" id="f-title" name="title" maxlength="160" value="{{ activity_query }}" aria-describedby="f-title-hint"><small class="muted" id="f-title-hint">Type part of the test’s full name in CARE, for example blood count. Leave it empty to see every test.</small></div><button class="btn btn-secondary" name="action" value="find-activities">Search</button></div>
     <fieldset class="stack"><legend>CARE tests at this facility</legend>
       {% for item in options %}<label><input type="checkbox" name="activity" value="{{ item.value }}"{% if item.selected %} checked{% endif %}> <strong>{{ item.title }}</strong>{% if item.version %} <small class="muted">v{{ item.version }}</small>{% endif %}</label>
-      {% empty %}<p class="muted">No matching CARE tests.</p>{% endfor %}
+      {% empty %}<p class="muted">No CARE test has this in its name. Try the full name, for example Liver function instead of LFT.</p>{% endfor %}
     </fieldset>
     <div><button class="btn" name="action" value="review-requirements">Next: match tests</button></div>
   </form>

@@ -1,5 +1,9 @@
 {% for w in location_warnings %}<p class="alert warning">{{ w }}</p>{% endfor %}
-{% if machine.paused %}
+{% if not machine.activities %}
+  <p class="alert warning">{{ machine.name }} has no CARE tests, so its results do not go to CARE. Choose them in <a href="{{ console_path }}?tab=settings&amp;machine={{ machine.id }}&amp;step=3">step 3</a>.</p>
+{% elif machine.automation.state == "revoked" %}
+  <p class="alert warning">The lab PC of {{ machine.name }} is disconnected, so no results arrive from it.</p>
+{% elif machine.paused %}
   <p>While paused, results from {{ machine.name }} are kept here and not sent to CARE. They are sent when it is resumed.</p>
 {% elif machine.status != "draft" %}
   <p class="alert success" role="status">{{ machine.name }} is live. Its results go to CARE automatically.</p>
@@ -7,7 +11,8 @@
   <p>Check a test sample before going live.</p><div><a class="btn btn-secondary" href="{{ console_path }}?tab=settings&amp;machine={{ machine.id }}&amp;step=4">Send a test sample</a></div>
 {% elif not permissions.approve %}<p class="muted">Going live requires an operator with approval permission.</p>
 {% else %}
-  <p>Going live means this analyzer’s results go to CARE automatically, without anyone checking each one here.</p>
+  <p>Going live means this analyzer’s results go to CARE automatically, without anyone checking each one here. Results that arrived before that are not sent: enter them in CARE by hand.</p>
+  {% if received_unmatched %}<p class="alert warning">These tests have no CARE match, so they will wait in Clinical review for every sample: {{ received_unmatched|join:", " }}. Match or ignore them in <a href="{{ console_path }}?tab=settings&amp;machine={{ machine.id }}&amp;step=3">step 3</a>.</p>{% endif %}
   {% if live_blockers %}<div class="alert warning" role="alert"><strong>Fix these before going live</strong><ul>{% for b in live_blockers %}<li>{{ b.text }}{% for e in b.expects %}<br>{% include "standalone/console/setup_expects.html" %}{% endfor %}</li>{% endfor %}</ul></div>{% endif %}
   {% if machine.capabilities and not unverified %}
     <form method="post" class="stack" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="level" value="bench_verified">
@@ -19,7 +24,7 @@
           {% for d in direction_fields %}<dt>{{ d.label }}</dt><dd>{% if d.max_ms %}Slowest reply: {{ d.max_ms }} ms (measured on the lab PC){% endif %}{% if d.max_ms and d.trace %} · {% endif %}{% if d.trace %}record taken from the test samples{% endif %}</dd>{% endfor %}
         </dl>
         {% for d in direction_fields %}{% if not d.max_ms or not d.trace %}<div class="row">
-          {% if not d.max_ms %}<label class="field">{{ d.label }}: slowest reply time (milliseconds)<input type="number" name="max_ms_{{ d.name }}" min="1" required></label>{% endif %}
+          {% if not d.max_ms %}<div class="field"><label for="ms-{{ d.name }}">{{ d.label }}: slowest reply time (milliseconds)</label><input type="number" id="ms-{{ d.name }}" name="max_ms_{{ d.name }}" min="1" required aria-describedby="ms-{{ d.name }}-hint"><small class="muted" id="ms-{{ d.name }}-hint">{% if d.name != "push" and machine_profile.transport == "tcp-mllp" %}The lab PC measures this. Send one more sample from the analyzer, then reload this page and it is filled in.{% else %}Copy it from the sign-off sheet. If it is not there, ask Lab Connect support; do not guess.{% endif %}</small></div>{% endif %}
           {% if not d.trace %}<div class="field"><label for="trace-{{ d.name }}">{{ d.label }}: fingerprint of the signed test record</label><input id="trace-{{ d.name }}" name="trace_{{ d.name }}" pattern="[0-9a-f]{64}" required aria-describedby="trace-{{ d.name }}-hint"><small class="muted" id="trace-{{ d.name }}-hint">64 letters and digits, printed on the bench sign-off record.</small></div>{% endif %}
         </div>{% endif %}{% endfor %}
         <label class="field">Signed sign-off sheet (photo or PDF)<input type="file" name="signoff" accept="image/*,application/pdf" required></label>

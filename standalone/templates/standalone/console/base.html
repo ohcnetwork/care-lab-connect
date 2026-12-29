@@ -37,7 +37,8 @@
   <main id="main-content" class="public-page" tabindex="-1">
     <a class="brand" href="/" aria-label="Lab Connect home"><img src="/static/standalone/care-logo.svg" width="80" height="21" alt="CARE">Lab Connect</a>
 {% endif %}
-    {% for message in messages %}<p class="alert success" role="status">{{ message }}</p>{% endfor %}
+    {% for message in messages %}<p class="alert {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+    {% if form_error %}<p class="alert danger" role="alert">{{ form_error }}</p>{% endif %}
     {% block content %}{% endblock %}
     {% if not tabs %}<a class="legal" href="/THIRD_PARTY_NOTICES.txt">Third-party notices</a>{% endif %}
   </main>

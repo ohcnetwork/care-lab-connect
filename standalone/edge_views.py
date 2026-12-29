@@ -127,6 +127,10 @@ def receive(device, data):
             preview = parse_for(device, device.profile, raw)
             item.metadata = {**meta, "preview": preview}
             item.status = "commissioning"
+            # Its settings can be read now, so earlier unreadable tests are settled.
+            Issue.objects.filter(
+                device=device, code="commissioning_parse", open=True
+            ).update(open=False, resolution="A later test result was read.")
         except ProtocolError as exc:
             item.status = "review"
             Issue.objects.create(
@@ -136,7 +140,7 @@ def receive(device, data):
                 detail=parse_problem(
                     raw,
                     exc,
-                    "The test receipt does not match the selected profile. Verify the device host mode.",
+                    "The result was cut short or is not in the format this analyzer model sends. Check the LIS settings on the analyzer. If step 2 shows the wrong model, add the analyzer again with the right one.",
                 ),
             )
         item.save(update_fields=["metadata", "status"])

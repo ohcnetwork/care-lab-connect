@@ -20,7 +20,15 @@ from standalone.clinical_models import TubeLink
 from standalone.clinical_results import process_receipt
 from standalone.edge_views import receive
 from standalone.http import digest
-from standalone.models import ActivityBinding, Audit, Device, Gateway, Mapping, Receipt
+from standalone.models import (
+    ActivityBinding,
+    Audit,
+    Device,
+    Gateway,
+    Issue,
+    Mapping,
+    Receipt,
+)
 from standalone.operators import role_names
 from standalone.tasks import reconcile
 from standalone.templatetags.console_display import care_definition_url, care_link
@@ -368,7 +376,7 @@ class TestCopyTests(SetupActivities, APITransactionTestCase):
         offered = [r["id"] for r in page.context["test_receipts"]]
         self.assertEqual(offered, [live.pk, self.source.pk])
         self.assertNotIn(old.pk, offered)
-        self.assertContains(page, "ALT, CREA · has every test still missing")
+        self.assertContains(page, "ALT, CREA · has all the tests still needed")
         checked = self.browser.post(
             self.url,
             {
@@ -390,7 +398,7 @@ class TestCopyTests(SetupActivities, APITransactionTestCase):
         self.assertTrue(
             Audit.objects.filter(action="commissioning_test", subject=live.pk).exists()
         )
-        self.assertNotContains(self.page(4), "has every test still missing")
+        self.assertNotContains(self.page(4), "has all the tests still needed")
 
     def test_mismatch_names_the_analyzer_test_actually_received(self):
         self.crea["permitted_unit"]["code"] = "umol/L"
@@ -405,6 +413,93 @@ class TestCopyTests(SetupActivities, APITransactionTestCase):
         self.assertIn("analyzer CREA_2R sends mg/dL on SER", reason)
         self.assertNotIn("analyzer CREA sends", reason)
 
+    def test_an_unusual_match_needs_a_tick_and_stays_visible(self):
+        self.remote.locations.return_value = []
+        url = self.url.replace("step=4", "step=3")
+
+        def send(action, **data):
+            token = self.browser.cookies[settings.CSRF_COOKIE_NAME].value
+            data |= {"action": action, "machine": str(self.device.pk)}
+            return self.browser.post(url, {**data, "csrfmiddlewaretoken": token})
+
+        def review():
+            listed = self.browser.get(url)
+            page = send(
+                "review-requirements",
+                activity=[o["value"] for o in listed.context["options"]],
+                revision=str(listed.context["machine"]["activity_revision"]),
+            )
+            rows = {
+                o["title"]: o
+                for a in page.context["plan"]["activities"]
+                for o in a["observations"]
+            }
+            return page, rows
+
+        def save(page, rows, confirm="", **picked):
+            return send(
+                "save-setup",
+                review_state=page.context["review_state"],
+                confirm_match=confirm,
+                **{
+                    "assay_" + r["key"]: picked.get(title, r["source_code"])
+                    for title, r in rows.items()
+                },
+            )
+
+        page, rows = review()
+        self.assertContains(page, "Changes you save here are used for patient results")
+        asked = save(page, rows, Creatinine="UREA")
+        self.assertContains(asked, "UREA values are filed in CARE as Creatinine")
+        self.assertContains(asked, "Not saved yet")
+        self.assertEqual(review()[1]["Creatinine"]["source_code"], "CREA")
+        asked = save(asked, rows, Creatinine="UREA")
+        self.assertContains(asked, "Not saved yet")
+        saved = self.browser.get(
+            save(asked, rows, "yes", Creatinine="UREA")["Location"]
+        )
+        self.assertContains(saved, "CBC is no longer live")
+        for step in (4, 5):
+            self.assertContains(self.page(step), "UREA values are filed in CARE")
+        with patch("standalone.clinical.list_definitions", return_value=[]):
+            matches = self.browser.get(url + "&matches=1").context["history"]
+        self.assertEqual(
+            {m["source_code"] for m in matches if m["in_use"]}, {"ALT", "UREA"}
+        )
+        self.assertIn("CREA", {m["source_code"] for m in matches})
+        page, rows = review()
+        self.assertEqual(rows["Creatinine"]["source_code"], "UREA")
+        self.assertEqual(save(page, rows, Creatinine="CREA").status_code, 303)
+        # Two approved matches exist by now; the saved one is still the starting point.
+        self.assertEqual(review()[1]["Creatinine"]["source_code"], "CREA")
+
+    def test_step4_names_the_care_test_and_an_unreadable_result(self):
+        kft = ActivityBinding.objects.get(device=self.device, slug="kft")
+        Device.objects.filter(pk=self.device.pk).update(
+            status="draft",
+            commissioning={
+                "connection_ok": True,
+                "specimen_type": "SER",
+                "analytes": [
+                    {"code": "ALT", "unit": "U/L", "specimen": "SER"},
+                    {"code": "CREA", "unit": "umol/L", "specimen": "SER"},
+                ],
+            },
+        )
+        self.assertContains(self.page(5), "CREA came in umol/L, but CARE Creatinine")
+        kft.retired_at = timezone.now()
+        kft.save(update_fields=["retired_at"])
+        page = self.page(4)
+        rows = page.context["machine"]["commissioning"]["analytes"]
+        self.assertEqual([r["care_tests"] for r in rows], [["ALT"], []])
+        self.assertNotContains(page, "could not read it")
+        Issue.objects.create(
+            device=self.device, code="commissioning_parse", detail="Cut short."
+        )
+        self.assertContains(self.page(4), "could not read it")
+        self.receipt("commissioning")
+        self.assertNotContains(self.page(4), "could not read it")
+
     def test_step5_names_each_untested_match_before_the_form(self):
         Device.objects.filter(pk=self.device.pk).update(
             status="draft",
@@ -415,8 +510,7 @@ class TestCopyTests(SetupActivities, APITransactionTestCase):
             },
         )
         missing = (
-            "CREA (mg/dL, SER) is matched in step 3 to CARE Creatinine, "
-            "but no test sample carries it"
+            "No checked test sample has CREA (mg/dL, SER), matched to CARE Creatinine."
         )
         with override_settings(CARE_WEB_URL="https://care.example"):
             page = self.page(5)

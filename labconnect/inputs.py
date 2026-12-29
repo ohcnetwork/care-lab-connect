@@ -158,6 +158,12 @@ class DeviceInput(Input):
                 )
             try:
                 ip_address(con["peer_ip"])
+            except ValueError as exc:
+                raise s.ValidationError(
+                    "The analyzer IP address must be four numbers with dots, for "
+                    "example 192.168.0.103. Check for a missing or extra digit."
+                ) from exc
+            try:
                 for key in set(con) & {"listen", "push_address"}:
                     url = urlsplit("//" + con[key])
                     if (
@@ -176,7 +182,10 @@ class DeviceInput(Input):
                         raise ValueError
             except (TypeError, ValueError) as exc:
                 raise s.ValidationError(
-                    "Enter an IP peer and host:port addresses."
+                    "Enter an address, a colon and a port, for example 0.0.0.0:2575. "
+                    "Orders can only be sent to the analyzer’s own IP address."
+                    if "push_address" in con
+                    else "Listen on needs an address, a colon and a port, for example 0.0.0.0:2575."
                 ) from exc
         return attrs
 
@@ -256,7 +265,8 @@ class BenchEvidence(s.Serializer):
                 or entry["max_ms"] > profile["timing_ms"][timing_key]
             ):
                 raise s.ValidationError(
-                    "The measured direction must satisfy the qualified transport role and deadline."
+                    f"The slowest reply time must be {profile['timing_ms'][timing_key]} ms "
+                    f"or less, with the analyzer as {expected_role}."
                 )
         return evidence
 

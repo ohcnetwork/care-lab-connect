@@ -154,6 +154,38 @@ class ConsoleFormTests(TestCase):
             self.client.get(revoked["Location"]), "Lab PC disconnected."
         )
 
+    def test_adding_an_analyzer_starts_with_its_model_and_keeps_a_refused_form(self):
+        self.login()
+        gateway = Gateway.objects.create(
+            tenant="console-test", facility_id=FACILITY, name="Lab PC"
+        )
+        add = self.setup_url + "&add=1&step=2"
+        models = self.client.get(add)
+        self.assertContains(models, "Choose the analyzer model")
+        self.assertNotContains(models, "OHC Reference")
+        self.assertNotContains(models, "Add analyzer")
+        self.assertContains(
+            self.client.get(add + "&profile=erba-h560-v1"), "go live yet"
+        )
+        form = add + "&profile=adx-heme-340-v1"
+        self.assertContains(self.client.get(form), 'value="0.0.0.0:2575"')
+        sent = {
+            "action": "bind",
+            "profile": "adx-heme-340-v1",
+            "gateway": str(gateway.pk),
+            "name": "Hematology 1",
+            "mode": "results",
+            "listen": "0.0.0.0:2575",
+            "peer_ip": "192.168.0.1033",
+        }
+        refused = self.post(form, sent)
+        self.assertContains(refused, "four numbers with dots", status_code=400)
+        self.assertContains(refused, 'value="Hematology 1"', status_code=400)
+        added = self.post(form, {**sent, "peer_ip": " 192.168.0.103 "})
+        self.assertEqual(added.status_code, 303)
+        self.assertEqual(Device.objects.get().connection["peer_ip"], "192.168.0.103")
+        self.assertContains(self.client.get(form), 'value="0.0.0.0:2576"')
+
     def test_setup_steps_follow_the_analyzer(self):
         self.login()
         flow = self.base + "?tab=settings"
@@ -181,7 +213,9 @@ class ConsoleFormTests(TestCase):
             slug="cbc",
             title="CBC",
             fingerprint="f" * 64,
-            assays={},
+            assays={
+                "wbc": {"source_code": "WBC", "unit": "10*9/L", "specimen": "EDTA"}
+            },
             revision=1,
             approved_by=self.user,
         )
@@ -190,8 +224,8 @@ class ConsoleFormTests(TestCase):
         self.assertContains(waiting, 'http-equiv="refresh"')
         device.commissioning = {
             "connection_ok": True,
-            "specimen_type": "",
-            "analytes": [],
+            "specimen_type": "EDTA",
+            "analytes": [{"code": "WBC", "unit": "10*9/L"}],
         }
         device.save(update_fields=["commissioning"])
         self.assertEqual(self.client.get(machine).context["step"], 5)

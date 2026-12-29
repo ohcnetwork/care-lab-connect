@@ -28,11 +28,12 @@ def commissioning_view(device):
     if not device.commissioning:
         return {}
     preview = dict(device.commissioning)
-    approved = {
-        (m.source_code, m.unit, m.specimen_type)
-        for m in activity_config.current_approvals(device)
-        if m.direction == "result"
-    }
+    bindings = list(activity_config.current_bindings(device))
+    expects = activity_config.expectations(bindings)
+    # Every matched test has been seen in a checked sample.
+    preview["complete"] = activity_config.covered_by_test(
+        preview, (b.assays for b in bindings)
+    )
     machine_code = {care: own for own, care in care_specimens(device).items()}
     preview["analytes"] = [
         {
@@ -41,12 +42,17 @@ def commissioning_view(device):
                 a.get("specimen", preview["specimen_type"]),
                 a.get("specimen", preview["specimen_type"]),
             ),
-            "mapped": (
-                a["code"],
-                a["unit"],
-                a.get("specimen", preview["specimen_type"]),
-            )
-            in approved,
+            "care_tests": [
+                e.get("title", e["activity"])
+                for e in expects.get(
+                    (
+                        a["code"],
+                        a["unit"],
+                        a.get("specimen", preview["specimen_type"]),
+                    ),
+                    [],
+                )
+            ],
         }
         for a in preview["analytes"]
     ]
@@ -61,7 +67,9 @@ def automation_state(device, activities):
     if not activities:
         return "needs_activity"
     if device.status == "draft":
-        return "commissioning"
+        return (
+            "ready" if commissioning_view(device).get("complete") else "commissioning"
+        )
     return "active"
 
 
@@ -165,6 +173,7 @@ def dashboard(request, facility):
                     "method",
                     "coding_system",
                     "version",
+                    "created_at",
                 )[:150]
             ),
             "assignments": list(

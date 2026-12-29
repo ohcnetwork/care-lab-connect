@@ -21,6 +21,11 @@ from .http import audit_device, digest, locked_device, operation, validated
 from .models import Device, Gateway, OrderScope, ProfileHold, Receipt, readable
 from .operators import operator_identifier, tenant
 
+PORT_TAKEN = (
+    "Another analyzer on this lab PC already uses this port. Choose a different port "
+    "and set the same one on the analyzer."
+)
+
 
 def new_enrollment(gateway):
     code = secrets.token_urlsafe(32)
@@ -88,11 +93,13 @@ def register_device(request, facility):
     )
     siblings = Device.objects.filter(gateway=gate)
     if siblings.filter(name=data["name"]).exists():
-        raise services.Conflict("A device already uses this name.")
+        raise services.Conflict(
+            "Another analyzer on this lab PC already has this name. Choose a different name."
+        )
     connection = data["connection"]
     identity = "port" if connection["transport"] == "astm-serial" else "listen"
     if any(s.connection.get(identity) == connection[identity] for s in siblings):
-        raise services.Conflict("This local connection already belongs to a device.")
+        raise services.Conflict(PORT_TAKEN)
     device = Device.objects.create(gateway=gate, **data)
     audit_device(request, device, "device_bound", device.id, profile=device.profile)
     return Response(device_data(device))
@@ -108,10 +115,14 @@ def commission(request, facility, pk):
     preview = readable(device, receipt)
     if not preview:
         raise ValidationError("This analyzer’s settings can’t read that result.")
-    if not data["connection_ok"] or preview["accession"] != data["barcode"]:
+    if preview["accession"] != data["barcode"]:
         raise ValidationError(
-            "Use the scanned barcode from the test receipt and confirm the connection."
+            f"The barcode you entered ({data['barcode']}) is not the sample ID on the "
+            f"result you chose ({preview['accession']}). Check the tube, then choose "
+            "its result or enter the barcode again."
         )
+    if not data["connection_ok"]:
+        raise ValidationError("Confirm that you ran this sample on this analyzer.")
     # Test runs add up, so a chemistry panel can be commissioned one activity at a time.
     prior = device.commissioning if device.commissioning.get("receipt_ids") else {}
     analytes = {(a["code"], a["specimen"]): a for a in prior.get("analytes", [])}
@@ -144,6 +155,12 @@ def commission(request, facility, pk):
     return Response(commissioning_view(device))
 
 
+def can_go_live(profile, capability, demo):
+    """Whether this direction is proven enough: on a real analyzer, or by simulator in a demo."""
+    evidence = get_profile(profile)["capabilities"][capability]["evidence"]
+    return evidence == "bench-verified" or (demo and evidence != "draft")
+
+
 def go_live_blockers(device, level):
     """Why this analyzer can't go live at this level, in words the operator can act on.
 
@@ -157,17 +174,22 @@ def go_live_blockers(device, level):
     expects = activity_config.expectations(bindings)
     blockers = []
     untested = set(expects) - activity_config.tested_in(device.commissioning)
+    came_in = {a["code"]: a["unit"] for a in device.commissioning.get("analytes", [])}
     for code, unit, specimen in sorted(untested):
         care = expects[code, unit, specimen]
         names = ", ".join(f"CARE {e.get('title', e['activity'])}" for e in care)
-        blockers.append(
-            {
-                "text": f"{code} ({unit}, {specimen}) is matched in step 3 to "
-                f"{names}, but no test sample carries it: check a sample that has "
-                "it in step 4, or set it to Not from this machine in step 3.",
-                "expects": care,
-            }
-        )
+        if came_in.get(code, unit) != unit:
+            text = (
+                f"{code} came in {came_in[code] or 'no unit'}, but {names} needs {unit}. "
+                f"Set {code} to {unit} on the analyzer, then check a new test sample in step 4."
+            )
+        else:
+            text = (
+                f"No checked test sample has {code} ({unit}, {specimen}), matched to {names}. "
+                "Check one that has it in step 4. If this analyzer never runs it, "
+                "choose Not from this machine in step 3."
+            )
+        blockers.append({"text": text, "expects": care})
     texts = []
     if not expects:
         texts.append(
@@ -178,17 +200,14 @@ def go_live_blockers(device, level):
         texts.append(
             "Simulated activation requires the synthetic CARE demo environment."
         )
-    evidence = get_profile(device.profile)["capabilities"]
-    if any(evidence[c]["evidence"] == "draft" for c in device.capabilities):
-        texts.append(
-            "Complete software qualification for every selected direction before activation."
-        )
-    elif level == "bench_verified" and any(
-        evidence[c]["evidence"] != "bench-verified" for c in device.capabilities
+    if not all(
+        can_go_live(device.profile, c, demo=level == "simulated")
+        for c in device.capabilities
     ):
         texts.append(
-            "This analyzer model hasn’t been checked on a real analyzer for the "
-            "selected directions, so it can’t go live with a sign-off yet."
+            "Lab Connect can’t go live with this analyzer model and workflow yet, and "
+            "nothing on this screen changes that. Keep entering its results in CARE by "
+            "hand and tell Lab Connect support."
         )
     return blockers + [{"text": t} for t in texts]
 
@@ -251,7 +270,7 @@ def edit_connection(request, facility, pk):
         s.connection.get(identity) == connection[identity]
         for s in Device.objects.filter(gateway=device.gateway).exclude(pk=device.pk)
     ):
-        raise services.Conflict("This local connection already belongs to a device.")
+        raise services.Conflict(PORT_TAKEN)
     before = device.connection
     device.connection = connection
     device.save(update_fields=["connection"])

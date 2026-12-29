@@ -348,10 +348,8 @@ class ActivityApprovals(SetupActivities, APITestCase):
                 "CARE choice is choice; analyzer results post only to number or text observations.",
             ),
         )
-        self.assertEqual(
-            rows[self.wbc["id"]]["reason"],
-            "CARE White cells is a number; analyzer WBC sends 10*3/uL — posts numbers, holds '<'/'>' and text.",
-        )
+        # A plain number needs no note.
+        self.assertEqual(rows[self.wbc["id"]]["reason"], "")
 
     def test_catalog_preview_approval_and_persistent_replay(self):
         catalog = self.client.get(self.base + "activities/?title=CBC")
@@ -652,11 +650,10 @@ class SiteChoices(SetupActivities, APITestCase):
         ][1]
         self.assertEqual(row["status"], "conflict")
         self.assertIn(
-            "CARE AG ratio expects {ratio} on EDTA whole blood (EDTA); "
-            "the analyzer sends 10*3/uL",
+            "CARE AG ratio expects {ratio} on EDTA whole blood (EDTA), "
+            "and no test on this analyzer fits.",
             row["reason"],
         )
-        self.assertIn("10*3/uL", row["reason"])
         picked = self.selection(
             self.panel,
             overrides=[{"definition_id": ratio["id"], "source_code": "WBC"}],
@@ -665,7 +662,8 @@ class SiteChoices(SetupActivities, APITestCase):
         self.assertEqual(
             row["reason"],
             "CARE AG ratio expects {ratio} on EDTA whole blood (EDTA); analyzer WBC "
-            "sends 10*3/uL on EDTA. Change the unit in CARE, or choose Not from this machine.",
+            "sends 10*3/uL on EDTA. Ask the person who manages tests in CARE about the unit, "
+            "or choose Not from this machine.",
         )
         sel = self.selection(
             self.panel,
@@ -684,6 +682,13 @@ class SiteChoices(SetupActivities, APITestCase):
         self.assertEqual(
             reopened["activities"][0]["observations"][1]["status"], "manual"
         )
+        # "Not from this machine" can be undone: the analyzer tests stay on offer.
+        by_hand = self.selection(
+            self.panel,
+            overrides=[{"definition_id": self.wbc["id"], "source_code": MANUAL}],
+        )
+        row = self.preview(by_hand).json()["activities"][0]["observations"][0]
+        self.assertEqual((row["status"], row["choices"]), ("manual", ["WBC", "PLT"]))
         self.assertEqual(reopened["blockers"], [])
         tested = {
             "specimen_type": "EDTA",
