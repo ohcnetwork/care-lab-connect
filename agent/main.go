@@ -4,16 +4,27 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 )
 
 var releaseVersion = "dev"
 
+// localClock stamps each log line with the PC's local time and its UTC offset.
+type localClock struct{ io.Writer }
+
+func (w localClock) Write(p []byte) (int, error) {
+	_, e := w.Writer.Write(append([]byte(time.Now().Format("2006/01/02 15:04:05 -0700 ")), p...))
+	return len(p), e
+}
+
 func main() {
-	log.SetFlags(log.Ldate | log.Ltime | log.LUTC)
+	log.SetFlags(0)
+	log.SetOutput(localClock{os.Stderr})
 	if len(os.Args) == 2 && os.Args[1] == "version" {
 		fmt.Printf("labconnect-agent release %s contract 1\n", releaseVersion)
 		return

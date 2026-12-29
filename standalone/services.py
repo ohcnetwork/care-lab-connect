@@ -49,9 +49,8 @@ def silent_minutes(device, last_receipt, now=None):
         if not hours:
             return None
         start, end = hours
-        if not (
-            start <= now.hour < end if start <= end else not end <= now.hour < start
-        ):
+        hour = timezone.localtime(now).hour
+        if not (start <= hour < end if start <= end else not end <= hour < start):
             return None
     return int((now - (last_receipt or device.created_at)).total_seconds() // 60)
 

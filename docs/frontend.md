@@ -18,7 +18,7 @@ If a delivery may have reached an instrument, check its worklist or run log befo
 
 ## Django pages and permissions
 
-Django renders the sign-in, navigation, tables and forms. All six sections work with JavaScript disabled. The bench overview refreshes every 30 seconds. Setup and review pages update when you navigate or reload, so you can finish a form at your own pace. Displayed timestamps use UTC. You can bookmark a section directly, for example `/facilities/<CARE facility UUID>?tab=worklist`.
+Django renders the sign-in, navigation, tables and forms. All six sections work with JavaScript disabled. The bench overview refreshes every 30 seconds. Setup and review pages update when you navigate or reload, so you can finish a form at your own pace. Displayed times use the lab's time zone (`LABCONNECT_TIME_ZONE`) and show its abbreviation, for example 14:05 IST. You can bookmark a section directly, for example `/facilities/<CARE facility UUID>?tab=worklist`.
 
 The browser sends a host-only session cookie with requests to Lab Connect. HTML forms carry a CSRF token. The server checks the operator’s facility and role before displaying protected information or applying a decision. The same role and approval rules govern the JSON API. Clinical links open the configured `CARE_WEB_URL` where CARE checks the staff member’s own session. The Lab Connect server holds the separate credentials used by its integration worker. [Operator grants and API](standalone-contract.md)
 

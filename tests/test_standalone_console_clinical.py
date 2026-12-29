@@ -208,17 +208,17 @@ class ClinicalConsoleTests(TestCase):
             ):
                 return Client().get("/health/status/").json()["silent_devices"]
 
-        self.assertEqual(
-            settings.LABCONNECT_LAB_HOURS, [3, 12], "default 08:30-17:30 IST"
-        )
-        self.assertEqual(len(silent(6)), 1, "inside default hours")
-        self.assertEqual(silent(14), [], "outside default hours")
-        self.assertEqual(silent(12), [], "end hour is exclusive")
-        with override_settings(LABCONNECT_LAB_HOURS=lab_hours("off")):
-            self.assertEqual(silent(6), [], "turned off")
-        with override_settings(LABCONNECT_LAB_HOURS=lab_hours("20,4")):
-            self.assertEqual(len(silent(1)), 1, "hours past midnight")
-            self.assertEqual(silent(6), [])
+        self.assertEqual(settings.LABCONNECT_LAB_HOURS, [8, 18], "default local hours")
+        self.assertEqual(len(silent(9)), 1, "inside default hours")
+        self.assertEqual(silent(18), [], "end hour is exclusive")
+        with override_settings(TIME_ZONE="Asia/Kolkata"):
+            self.assertEqual(len(silent(3)), 1, "03:00 UTC is 08:30 IST")
+            self.assertEqual(silent(13), [], "13:00 UTC is 18:30 IST")
+            with override_settings(LABCONNECT_LAB_HOURS=lab_hours("off")):
+                self.assertEqual(silent(3), [], "turned off")
+            with override_settings(LABCONNECT_LAB_HOURS=lab_hours("1,4")):
+                self.assertEqual(len(silent(20)), 1, "20:00 UTC is 01:30 IST")
+                self.assertEqual(silent(0), [], "00:00 UTC is 05:30 IST")
         self.assertIsNone(lab_hours(""))
         self.assertIsNone(lab_hours(" OFF "))
         with self.assertRaises(ImproperlyConfigured):

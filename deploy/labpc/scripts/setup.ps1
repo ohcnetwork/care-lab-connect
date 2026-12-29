@@ -33,6 +33,24 @@ function Find-Exe([string]$Name) {
     throw "$Name not found. Run 1-prepare first."
 }
 
+# Windows id to IANA name using the OS's own tables: .NET 6+ (PowerShell 7), else Windows' ICU (10 1903+).
+function Get-IanaZone {
+    $id = (Get-TimeZone).Id
+    $iana = $null
+    if ([TimeZoneInfo]::TryConvertWindowsIdToIanaId -and [TimeZoneInfo]::TryConvertWindowsIdToIanaId($id, [ref]$iana)) { return $iana }
+    try {
+        Add-Type -Namespace LabConnect -Name Icu -MemberDefinition @'
+[DllImport("icu.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
+public static extern int ucal_getTimeZoneIDForWindowsID(string winid, int len, IntPtr region, System.Text.StringBuilder id, int capacity, ref int status);
+'@
+        $buf = New-Object System.Text.StringBuilder 128
+        $status = 0
+        $n = [LabConnect.Icu]::ucal_getTimeZoneIDForWindowsID($id, -1, [IntPtr]::Zero, $buf, $buf.Capacity, [ref]$status)
+        if ($status -le 0 -and $n -gt 0) { return $buf.ToString(0, $n) }
+    } catch {}
+    return $null
+}
+
 try {
     # Pick up py and caddy installed by 1-prepare without opening a new window.
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -101,7 +119,16 @@ try {
             throw 'The "Public Lab Connect URL" must be https://localhost on this PC. Run 2-setup again and enter exactly that.'
         }
     }
-    Write-Host "Settings in $EnvFile"
+    if (-not (Select-String -Path $EnvFile -Pattern '^LABCONNECT_TIME_ZONE=' -Quiet)) {
+        $zone = Get-IanaZone
+        if (-not $zone) {
+            throw ("Could not convert the Windows time zone '$((Get-TimeZone).Id)' to an IANA name. " +
+                "Add a line LABCONNECT_TIME_ZONE=""Region/City"" (your lab's zone) to $EnvFile and run 2-setup again.")
+        }
+        $nl = if ((Get-Content $EnvFile -Raw) -match "\n$") { '' } else { "`r`n" }
+        Add-Content -Path $EnvFile -Value "${nl}LABCONNECT_TIME_ZONE=`"$zone`"" -Encoding ascii
+    }
+    Write-Host "Settings in $EnvFile ($((Select-String -Path $EnvFile -Pattern '^LABCONNECT_TIME_ZONE=').Line))"
 
     Step 'Start the server (first run builds it, which takes several minutes)'
     Dc up --build -d

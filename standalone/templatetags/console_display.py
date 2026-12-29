@@ -1,10 +1,11 @@
 """Formatting shared by the server-rendered laboratory console."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 from urllib.parse import quote
 
 from django import template
 from django.conf import settings
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.html import format_html
 
@@ -82,13 +83,13 @@ def timestamp(value):
             return None
     if not isinstance(value, datetime) or value.tzinfo is None:
         return None
-    return value.astimezone(UTC)
+    return timezone.localtime(value)
 
 
 @register.filter
 def display_time(value):
     when = timestamp(value)
-    return when.strftime("%d %b %Y, %H:%M UTC") if when else "—"
+    return when.strftime("%d %b %Y, %H:%M %Z") if when else "—"
 
 
 def elapsed(when, now):
