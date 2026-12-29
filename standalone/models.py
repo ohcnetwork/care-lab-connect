@@ -182,7 +182,7 @@ def recent_results(device):
 
 
 MIDDLEWARE_SEND = "Sent from the middleware's Send sample button, not the analyzer. Resend from the analyzer (AutoChem: Sample Results → Send To LIS)."
-WRONG_HEADER = "The message header does not match this analyzer's setup (message type, processing ID, HL7 version or sample kind). Check the analyzer's LIS settings and the analyzer chosen in Facility setup."
+WRONG_HEADER = "The message header does not match this analyzer's setup (message type, processing ID, HL7 version or sample kind). Check the analyzer's LIS settings and the analyzer model chosen in Lab Connect Settings."
 
 
 def parse_problem(raw, error, fallback):

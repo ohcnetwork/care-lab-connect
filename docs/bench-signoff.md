@@ -51,6 +51,6 @@ For a possible prior delivery, inspect the instrument worklist, run log or print
 
 ## Site release
 
-In **Facility setup**, inspect the commissioning receipt and compare its assays, units and specimen with the approved activity selection. Physical activation uses the matching model and firmware, host mode, authenticated approver, sign-off date, controlled record HTTPS URL or URN and its SHA-256 digest. Enter the role, maximum measured response time and trace digest for each enabled results, query or push direction.
+In **Settings**, open the analyzer. In step 4, check the test sample and compare its tests, units and specimen with the approved matches. Go-live is step 5. Physical activation uses the matching model and firmware, host mode, authenticated approver, sign-off date, controlled record HTTPS URL or URN and its SHA-256 digest. Enter the role, maximum measured response time and trace digest for each enabled results, query or push direction.
 
 The **Activate bench-verified instrument** action is available when the released profile marks every enabled direction `bench-verified`. The service checks the signed-record fields, role and timing limit for each direction and records the activation. The demo offers a separate simulated activation. Retain the local approver, effective date, outstanding restrictions and downtime/reconciliation contact with the signed record. [Activation rules](../standalone/setup_views.py) · [Evidence fields](../labconnect/inputs.py) · [Facility controls](../standalone/templates/standalone/console/setup_commissioning.html)

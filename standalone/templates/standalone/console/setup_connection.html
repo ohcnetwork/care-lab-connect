@@ -6,11 +6,11 @@
       {% if t.connected %}<span class="badge success">Analyzer connected</span>{% else %}<span class="badge">Waiting for the analyzer</span>{% endif %}</span>{% endif %}</div>
   {% if c.transport != "astm-serial" %}
     <dl class="facts"><dt>Analyzer IP</dt><dd>{{ c.peer_ip }}</dd><dt>Last message</dt><dd>{{ t.last_message_at|display_time|default:"None yet" }}</dd></dl>
-    {% if t.last_error == "port_in_use" %}<div class="alert" role="alert"><strong>Port {{ c.listen }} is in use by another program on the lab PC.</strong><p>This is often the vendor’s own LIS software. Close it, or choose a free port below and set the same port on the analyzer.</p></div>{% endif %}
+    {% if t.last_error == "port_in_use" %}<div class="alert" role="alert"><strong>Port {{ c.listen }} is in use by another program on the lab PC.</strong><p>This is often the vendor’s own LIS software. Close that program. If the lab still needs it, change the port here and set the same port on the analyzer.</p></div>{% endif %}
     {% if t.refused_peer and t.refused_peer != c.peer_ip %}<div class="alert" role="alert"><strong>Refused a connection from {{ t.refused_peer }}.</strong><p>This analyzer is set to {{ c.peer_ip }}. Analyzers often send from a different address than their screen shows.</p>
       {% if permissions.manage %}<form method="post">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="peer_ip" value="{{ t.refused_peer }}"><button class="btn" name="action" value="edit-connection">Use {{ t.refused_peer }}</button></form>{% endif %}
     </div>{% endif %}
-    {% if permissions.manage and auto_refresh %}<p class="muted">To change the port or analyzer address, go to <a href="{{ console_path }}?tab=facility-setup&amp;machine={{ machine.id }}&amp;step=2">Choose the analyzer</a>.</p>
+    {% if permissions.manage and auto_refresh %}<p class="muted">To change the port or analyzer address, go to <a href="{{ console_path }}?tab=settings&amp;machine={{ machine.id }}&amp;step=2">Choose the analyzer</a>.</p>
     {% elif permissions.manage %}<details><summary>Change port or analyzer address</summary>
       <form method="post" class="row">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="step" value="{{ step }}">
         <label class="field">Listen on (address:port)<input name="listen" value="{{ c.listen }}" required></label>

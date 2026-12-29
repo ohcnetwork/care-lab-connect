@@ -7,18 +7,19 @@ Open the Lab Connect address supplied by your laboratory and sign in with your l
 | Task | Where to go |
 | --- | --- |
 | Check whether the lab is ready to receive work | **Bench overview** shows device readiness, gateway connections, exceptions and recent receipts. |
-| Connect an instrument and verify a test tube | In **Facility setup**, enrol a gateway and bind the machine to its profile and workflow. Record the exact test accession, source receipt and connection check in **Commissioning**. |
-| Assign the activities a machine can perform | In **Machine setup**, choose the machine and its CARE activities. Compare required specimens and observations with the instrument's assay codes, methods and units. Review the selection before saving. Return to commissioning to activate the qualified directions. |
+| Connect an analyzer and check a test sample | In **Settings**, select **Add an analyzer** and follow its five steps. Opening an analyzer later returns to the same steps. |
+| Choose the CARE tests an analyzer performs | In **Settings**, open the analyzer and go to step 3. Compare required specimens and observations with the analyzer's test codes, methods and units before saving. |
 | Check what an instrument received or reported | Open **Worklist** and find the accession. Inspect delivery history and result provenance. Use the CARE order or report link to open the native clinical record. |
 | Resolve an ambiguous tube or bench | Open **Tube lookup and routing** in **Worklist** to approve a short alias, associate another order from the encounter or record the eligible bench and specimen for an assay. |
 | Decide a held result | Open **Clinical review** to compare the original instrument evidence, the proposed reading and the existing CARE record. Record the disposition and reason. Signed reports follow the laboratory’s amendment procedure. |
-| Inspect an assay’s mapping history | **Mapping approvals** shows order and result mappings. Review changes through **Machine setup**. |
+| Inspect a test's match history | **Settings**, under **Approved matches**, shows order and result matches with earlier versions. |
+| Pause an analyzer, or reconnect a lab PC | Open the analyzer in **Settings** and select **Pause analyzer**. **Settings** also lists lab PC connections and holds for a whole model. |
 
 If a delivery may have reached an instrument, check its worklist or run log before recording the outcome. A rerun requires a separate decision and reason. A facility manager can pause a device or a profile during downtime. [Configure a machine once](configure-once.md) · [Clinical decisions](clinical-integration.md) · [Physical qualification](bench-signoff.md)
 
 ## Django pages and permissions
 
-Django renders the sign-in, navigation, tables and forms. All six sections work with JavaScript disabled. The bench overview refreshes every 30 seconds. Setup and review pages update when you navigate or reload, so you can finish a form at your own pace. Displayed times use the lab's time zone (`LABCONNECT_TIME_ZONE`) and show its abbreviation, for example 14:05 IST. You can bookmark a section directly, for example `/facilities/<CARE facility UUID>?tab=worklist`.
+Django renders the sign-in, navigation, tables and forms. All four sections work with JavaScript disabled. The bench overview refreshes every 30 seconds. Setup and review pages update when you navigate or reload, so you can finish a form at your own pace. Displayed times use the lab's time zone (`LABCONNECT_TIME_ZONE`) and show its abbreviation, for example 14:05 IST. You can bookmark a section directly, for example `/facilities/<CARE facility UUID>?tab=worklist`.
 
 The browser sends a host-only session cookie with requests to Lab Connect. HTML forms carry a CSRF token. The server checks the operator’s facility and role before displaying protected information or applying a decision. The same role and approval rules govern the JSON API. Clinical links open the configured `CARE_WEB_URL` where CARE checks the staff member’s own session. The Lab Connect server holds the separate credentials used by its integration worker. [Operator grants and API](standalone-contract.md)
 

@@ -134,10 +134,12 @@ def review_context(dashboard, api, params):
         )
         here = {"sample": accession, "machine": machine, "page": page, **found}
         return {
-            "sample": {
-                "accession": accession,
-                "instrument": names.get(machine, "Analyzer unavailable"),
+            "title": f"Sample {accession} · {names.get(machine, 'Analyzer unavailable')}",
+            "back": {
+                "url": api.url(page=page, **found),
+                "label": "All samples on hold",
             },
+            "sample": accession,
             "cases": cases,
             "reasons": [
                 {
@@ -148,7 +150,6 @@ def review_context(dashboard, api, params):
                 for reason, group in groupby(cases, key=lambda r: r["reason"])
             ],
             "select": params.get("select", ""),
-            "list_url": api.url(page=page, **found),
             "section_url": api.url(**here),
         }
     listing = api("standalone-clinical-samples", query={"page": page, "q": search})
@@ -471,11 +472,9 @@ def action(request, tab, dashboard, api):
             "provenance_rows": rows,
         }
     permission(dashboard, "review")
-    if name in {"review-issue", "resolve"}:
+    if name == "resolve":
         issue = identifier(posted.get("issue_id"))
-        current = issue_context(dashboard, issue)
-        if name == "review-issue":
-            return {**work_context(dashboard, api), **current}
+        issue_context(dashboard, issue)
         api.post(
             "lc-resolve",
             pk=issue,

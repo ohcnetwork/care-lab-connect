@@ -38,6 +38,20 @@ LABELS = {
     "manual": "Entered in CARE",
 }
 
+# An analyzer's own state; elsewhere the same keys describe messages and matches.
+STATES = {
+    "active": "Live",
+    "paused": "Paused",
+    "commissioning": "Needs test sample",
+    "needs_activity": "Needs tests checked",
+    "revoked": "Lab PC disconnected",
+}
+
+
+@register.filter
+def analyzer_state(value):
+    return STATES.get(value, value)
+
 
 @register.filter
 def status_label(value):

@@ -128,7 +128,9 @@ def _match(row, parsed, allow_new):
             device=dev, direction="result", source_code=row.code
         ).exists()
     ):
-        raise NotOrdered("Ignored in Facility setup. Kept as an analyzer record only.")
+        raise NotOrdered(
+            "Set to Ignore in Settings, step 3 of this analyzer. Kept as an analyzer record only."
+        )
     care = scoped(dev.gateway.facility_id)
     pairs, reason = lookup(dev, row.run.accession)
     if not pairs:

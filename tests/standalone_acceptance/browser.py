@@ -17,8 +17,6 @@ SECTIONS = (
     "Bench overview",
     "Worklist",
     "Clinical review",
-    "Mapping approvals",
-    "Facility setup",
     "Settings",
 )
 
@@ -40,9 +38,11 @@ def stock_review(browser, care, url, shot):
     context = browser.new_context(viewport={"width": 1440, "height": 1000})
     context.route(
         "**/*",
-        lambda route: route.continue_()
-        if urlsplit(route.request.url).netloc == urlsplit(care).netloc
-        else route.abort(),
+        lambda route: (
+            route.continue_()
+            if urlsplit(route.request.url).netloc == urlsplit(care).netloc
+            else route.abort()
+        ),
     )
     try:
         page = context.new_page()
@@ -51,8 +51,10 @@ def stock_review(browser, care, url, shot):
         page.locator('input[name="username"]').fill(doctor["username"])
         page.locator('input[name="password"]').fill(doctor["password"])
         with page.expect_response(
-            lambda r: r.request.method == "POST"
-            and urlsplit(r.url).path.endswith("/auth/login/")
+            lambda r: (
+                r.request.method == "POST"
+                and urlsplit(r.url).path.endswith("/auth/login/")
+            )
         ) as login:
             page.locator('form button[type="submit"]').click()
         assert login.value.ok
@@ -116,10 +118,12 @@ def operator_journey(browser, app, care, shot, passed):
     context.on("response", observe_styles)
     context.route(
         "**/*",
-        lambda route: route.continue_()
-        if urlsplit(route.request.url).netloc
-        in {urlsplit(app).netloc, urlsplit(care).netloc}
-        else route.abort(),
+        lambda route: (
+            route.continue_()
+            if urlsplit(route.request.url).netloc
+            in {urlsplit(app).netloc, urlsplit(care).netloc}
+            else route.abort()
+        ),
     )
     page = context.new_page()
     page.set_default_timeout(12000)
@@ -155,14 +159,14 @@ def operator_journey(browser, app, care, shot, passed):
             if name == "Bench overview":
                 shot("standalone-mobile", page)
         page.set_viewport_size({"width": 1440, "height": 1000})
-        visit(page, "Facility setup")
+        visit(page, "Settings")
         previous = page.url
         visit(page, "Worklist")
         page.go_back()
         assert page.url == previous
         page.reload()
         passed.append(
-            "Navigated six sections on a narrow screen and restored a server-rendered page from browser history"
+            "Navigated four sections on a narrow screen and restored a server-rendered page from browser history"
         )
 
         machine_setup(page, seed, shot)

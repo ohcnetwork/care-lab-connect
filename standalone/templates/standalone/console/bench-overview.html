@@ -1,5 +1,6 @@
 {% extends "standalone/console/base.html" %}
 {% load console_display %}
+{% block actions %}<a class="btn btn-secondary" href="{{ console_path }}">Refresh</a>{% endblock %}
 {% block content %}
 <div class="stack">
   <dl class="metrics" aria-label="Bench summary">
@@ -10,7 +11,7 @@
   </dl>
   <section class="stack" aria-labelledby="automatic">
     <div class="section-head"><h2 id="automatic">Automatic operation</h2>
-      {% if permissions.approve %}<a class="btn btn-secondary btn-small" href="?tab=facility-setup">Set up analyzers</a>{% endif %}
+      {% if permissions.approve %}<a class="btn btn-secondary btn-small" href="?tab=settings">Set up analyzers</a>{% endif %}
     </div>
     {% if instruments %}
     <div class="table-wrap"><table class="stack-narrow" aria-labelledby="automatic">
@@ -19,12 +20,12 @@
         <th scope="row">{{ d.name }}</th>
         <td data-label="CARE tests">{% for a in d.activities %}{{ a.title|default:a.slug }}{% if not forloop.last %}, {% endif %}{% empty %}None selected{% endfor %}</td>
         <td data-label="Workflow">{{ d.mode|status_label }}</td>
-        <td data-label="Status"><div><span class="badge {{ d.automation.state|status_tone }}">{{ d.automation.state|status_label }}</span>{% if d.open_issues %}<small>{{ d.open_issues }} open problem{{ d.open_issues|pluralize }}</small>{% endif %}</div></td>
+        <td data-label="Status"><div><span class="badge {{ d.automation.state|status_tone }}">{{ d.automation.state|analyzer_state }}</span>{% if d.open_issues %}<small>{{ d.open_issues }} open problem{{ d.open_issues|pluralize }}</small>{% endif %}</div></td>
         <td data-label="Last full sync with CARE">{% if "push" not in d.capabilities and "query" not in d.capabilities %}Not needed: results are matched as they arrive{% elif d.automation.last_full_sync_at %}{{ d.automation.last_full_sync_at|display_time }}{% else %}No completed sync{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
     {% else %}
-    <p class="empty">Add an analyzer in <a href="?tab=facility-setup">Facility setup</a> to start automatic work.</p>
+    <p class="empty">Add an analyzer in <a href="?tab=settings">Settings</a> to start automatic work.</p>
     {% endif %}
   </section>
   <section class="stack" aria-labelledby="instruments-heading">

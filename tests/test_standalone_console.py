@@ -153,7 +153,7 @@ class ConsoleFormTests(TestCase):
 
     def test_setup_steps_follow_the_analyzer(self):
         self.login()
-        flow = self.base + "?tab=facility-setup"
+        flow = self.base + "?tab=settings"
         self.assertContains(self.client.get(flow), "No analyzers yet")
         self.assertEqual(self.client.get(flow + "&add=1&step=5").context["step"], 1)
         gateway = Gateway.objects.create(
@@ -195,8 +195,14 @@ class ConsoleFormTests(TestCase):
         old = self.client.get(self.base + f"?tab=machine-setup&machine={device.pk}")
         self.assertEqual(
             old["Location"],
-            self.base + f"?tab=facility-setup&machine={device.pk}&step=3",
+            self.base + f"?tab=settings&machine={device.pk}&step=3",
         )
+        for tab, moved in {
+            "facility-setup&connect=1": "settings&connect=1",
+            "mapping-approvals": "settings&matches=1",
+        }.items():
+            old = self.client.get(self.base + "?tab=" + tab)
+            self.assertEqual(old["Location"], self.base + "?tab=" + moved)
 
     def test_internal_dispatch_still_requires_origin_session_csrf_and_scope(self):
         self.login()
@@ -204,7 +210,7 @@ class ConsoleFormTests(TestCase):
         posted = factory.post(self.setup_url, {})
         posted.user = self.user
         posted.session = self.client.session
-        dispatch = FacilityAPI(posted, FACILITY, "facility-setup")
+        dispatch = FacilityAPI(posted, FACILITY, "settings")
         with self.assertRaises(ConsoleError) as denied:
             dispatch("lc-enroll", method="POST", data={"name": "Missing CSRF"})
         self.assertEqual(denied.exception.status, 403)
@@ -213,7 +219,7 @@ class ConsoleFormTests(TestCase):
         self.assertEqual(foreign.exception.status, 403)
         view_request = self.client.get(self.base).wsgi_request
         with self.assertRaises(ConsoleError) as wrong_method:
-            FacilityAPI(view_request, FACILITY, "facility-setup")(
+            FacilityAPI(view_request, FACILITY, "settings")(
                 "lc-enroll", method="POST", data={"name": "GET"}
             )
         self.assertEqual(wrong_method.exception.status, 405)

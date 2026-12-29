@@ -1,8 +1,10 @@
 {% for w in location_warnings %}<p class="alert warning">{{ w }}</p>{% endfor %}
-{% if machine.status != "draft" %}
+{% if machine.paused %}
+  <p>While paused, results from {{ machine.name }} are kept here and not sent to CARE. They are sent when it is resumed.</p>
+{% elif machine.status != "draft" %}
   <p class="alert success" role="status">{{ machine.name }} is live. Its results go to CARE automatically.</p>
 {% elif not machine.commissioning.connection_ok %}
-  <p>Check a test sample before going live.</p><div><a class="btn btn-secondary" href="{{ console_path }}?tab=facility-setup&amp;machine={{ machine.id }}&amp;step=4">Send a test sample</a></div>
+  <p>Check a test sample before going live.</p><div><a class="btn btn-secondary" href="{{ console_path }}?tab=settings&amp;machine={{ machine.id }}&amp;step=4">Send a test sample</a></div>
 {% elif not permissions.approve %}<p class="muted">Going live requires an operator with approval permission.</p>
 {% else %}
   <p>Going live means this analyzer’s results go to CARE automatically, without anyone checking each one here.</p>
@@ -30,7 +32,3 @@
     <span class="muted">Demo data: no sign-off sheet needed.</span><button class="btn{% if machine.capabilities and not unverified %} btn-secondary{% endif %}" name="action" value="activate"{% if live_blockers %} disabled{% endif %}>Go live (demo)</button>
   </form>{% endif %}
 {% endif %}
-{% if permissions.manage and machine.status != "draft" %}<form method="post" class="row">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="paused" value="{% if machine.source_paused %}no{% else %}yes{% endif %}">
-  <button class="btn btn-secondary" name="action" value="machine-hold">{% if machine.source_paused %}Resume analyzer{% else %}Pause analyzer{% endif %}</button>
-  {% if machine.profile_paused %}<span class="muted">A hold on this model in Settings also applies.</span>{% endif %}
-</form>{% endif %}

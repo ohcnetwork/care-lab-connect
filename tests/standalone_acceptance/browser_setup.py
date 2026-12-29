@@ -15,9 +15,7 @@ from tests.standalone_acceptance.transport import Agent, Relay
 
 def machine_setup(page, seed, shot):
     fixture = seed["setup_devices"]["cbc"]
-    tests = (
-        page.url.split("?")[0] + f"?tab=facility-setup&machine={fixture['id']}&step=3"
-    )
+    tests = page.url.split("?")[0] + f"?tab=settings&machine={fixture['id']}&step=3"
     page.goto(tests)
     search = page.get_by_label("Find CARE tests", exact=True)
     search.fill("Synthetic CBC panel")

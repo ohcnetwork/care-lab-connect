@@ -16,6 +16,4 @@
 {% else %}
   <p class="alert">No lab PC is connected yet. Finish the lab PC setup, then reload this page.</p>
 {% endif %}
-<details{% if issued %} open{% endif %}><summary>Connect another computer instead</summary>
-  <div class="stack">{% include "standalone/console/setup_enrol.html" with hide_url=next_url|default:console_path %}</div>
-</details>
+{% if permissions.manage %}<p class="muted">Is this analyzer plugged into a different computer? <a href="{{ connect_url }}">Connect another lab PC</a>.</p>{% endif %}
