@@ -105,19 +105,15 @@ try {
                 'remove it with "docker compose -p labconnect down -v" (or "docker volume rm labconnect_labdata") and run 2-setup again. ' +
                 'If it holds real data, restore labconnect.env from your copy instead.')
         }
-        Write-Host 'Answer the questions. For "Public Lab Connect URL" type:  https://localhost' -ForegroundColor Yellow
-        Write-Host 'Then give the CARE API URL, the CARE website URL and the CARE service account.' -ForegroundColor Yellow
+        Write-Host 'Give the CARE API address, the CARE website address and the CARE service account.' -ForegroundColor Yellow
+        Write-Host 'Your CARE administrator has these. Nothing shows while you type the password.' -ForegroundColor Yellow
         $name = 'labconnect-configure'
         & cmd.exe /c "docker.exe rm -f $name >nul 2>&1"
-        & docker.exe run -it --name $name -v "${Src}:/src:ro" python:3.13-slim python /src/deploy/standalone/configure.py /tmp/labconnect.env
+        & docker.exe run -it --name $name -v "${Src}:/src:ro" python:3.13-slim python /src/deploy/standalone/configure.py /tmp/labconnect.env --url $Url
         $ok = $LASTEXITCODE
         if ($ok -eq 0) { & docker.exe cp "${name}:/tmp/labconnect.env" $EnvFile; $ok = $LASTEXITCODE }
         & cmd.exe /c "docker.exe rm -f $name >nul 2>&1"
         if ($ok -ne 0) { throw 'CARE setup did not finish. Fix the reported problem and run 2-setup again.' }
-        if (-not (Select-String -Path $EnvFile -Pattern '^LABCONNECT_TRUSTED_ORIGINS="?https://localhost"?$' -Quiet)) {
-            Remove-Item $EnvFile -Force
-            throw 'The "Public Lab Connect URL" must be https://localhost on this PC. Run 2-setup again and enter exactly that.'
-        }
     }
     if (-not (Select-String -Path $EnvFile -Pattern '^LABCONNECT_TIME_ZONE=' -Quiet)) {
         $zone = Get-IanaZone
@@ -178,7 +174,7 @@ localhost {
     if (-not (Test-Path $marker)) {
         $user = Read-Host 'Console username to create [supervisor]'
         if (-not $user) { $user = 'supervisor' }
-        Write-Host 'Choose a password for it.'
+        Write-Host 'Choose a password for it: at least 8 characters, not only numbers, and not like the username. Nothing shows while you type.'
         Dc exec web labconnect-server labconnect_operator $user --roles read review approve manage
         Set-Content -Path $marker -Value $user
     }
@@ -248,10 +244,13 @@ localhost {
     }
     Write-Host 'In a new admin PowerShell, run: lc status'
 
+    if ((Get-Service CareLabConnect).Status -ne 'Running') {
+        throw 'The gateway service is not running, so no results can arrive. Restart this PC and run 2-setup again. If it fails again, call support.'
+    }
     Write-Host ''
     Write-Host 'SETUP COMPLETE' -ForegroundColor Green
     Write-Host "1. Open $Url and sign in as $user."
-    Write-Host '2. Add the analyzer to the gateway (see LAB-PC-SETUP.md, "Add the analyzer").'
+    Write-Host '2. Press Settings, then Add an analyzer, and follow the five steps.'
     Write-Host "3. Copy $EnvFile to a safe place. Without it the database backups cannot be restored."
     Start-Process $Url
 } catch {

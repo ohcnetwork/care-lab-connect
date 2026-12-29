@@ -237,6 +237,8 @@ func (a *agent) accept(ctx context.Context, d device, handle func(context.Contex
 			}
 			continue
 		}
+		// The right address got through, so an earlier refusal is no longer the cause of silence.
+		a.update(d.ID, func(h *heartbeat) { h.RefusedPeer = "" })
 		select {
 		case slots <- struct{}{}:
 		default:
