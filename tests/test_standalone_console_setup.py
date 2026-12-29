@@ -455,10 +455,14 @@ class TestCopyTests(SetupActivities, APITransactionTestCase):
         self.assertEqual(review()[1]["Creatinine"]["source_code"], "CREA")
         asked = save(asked, rows, Creatinine="UREA")
         self.assertContains(asked, "Not saved yet")
+        Issue.objects.create(
+            device=self.device, code="activity_changed", detail="Changed.", open=True
+        )
         saved = self.browser.get(
             save(asked, rows, "yes", Creatinine="UREA")["Location"]
         )
         self.assertContains(saved, "CBC is no longer live")
+        self.assertFalse(Issue.objects.filter(open=True).exists())
         for step in (4, 5):
             self.assertContains(self.page(step), "UREA values are filed in CARE")
         with patch("standalone.clinical.list_definitions", return_value=[]):

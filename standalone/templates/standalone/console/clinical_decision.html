@@ -18,13 +18,14 @@
   {% if case.disposition == "review" %}
     <form class="stack" method="post" action="{{ section_url }}#case-preview">{% csrf_token %}
       <input type="hidden" name="action" value="case-decision"><input type="hidden" name="analyte_id" value="{{ case.id }}"><input type="hidden" name="preview" value="{{ case.preview }}">
-      {% if not case.can_reprocess and case.reprocess_blocked %}<p class="muted" id="reprocess-blocked">Reprocess isn't available: {{ case.reprocess_blocked }}</p>{% endif %}
+      {% if not case.can_reprocess and case.reprocess_blocked %}<p class="muted" id="reprocess-blocked">This value can’t be sent from here: {{ case.reprocess_blocked }}</p>{% endif %}
+      <p class="alert warning">A decision is final. Dismiss and record only both close this result without sending it. If the patient still needs it, press Cancel, fix the cause above and retry the sample, or enter the value in CARE by hand first.</p>
       <label class="field">Review decision
         <select name="decision" required{% if not case.can_reprocess and case.reprocess_blocked %} aria-describedby="reprocess-blocked"{% endif %}>
           <option value="">Choose decision</option>
-          {% if case.can_reprocess %}<option value="reprocess">Reprocess using the previewed test match</option>{% endif %}
-          <option value="document_amendment">Document the laboratory amendment</option>
-          <option value="dismiss">Dismiss (do not post to CARE)</option>
+          {% if case.can_reprocess %}<option value="reprocess">Send {{ case.proposed_value }} {{ case.source.unit }} to CARE now</option>{% endif %}
+          <option value="dismiss">Dismiss: not needed, or already entered in CARE by hand</option>
+          <option value="document_amendment">Record only: the CARE report was corrected by hand</option>
         </select>
       </label>
       <label class="field">Review note <textarea name="note" required minlength="5" maxlength="1000" rows="3"></textarea></label>

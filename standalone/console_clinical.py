@@ -6,6 +6,7 @@ from uuid import UUID
 
 from django.conf import settings
 
+from .clinical_results import REJECTED
 from .clinical_views import rows as clinical_rows
 from .console import ConsoleError
 from .models import Assignment, Mapping
@@ -15,7 +16,15 @@ SOURCE_STATUS = {
     "F": "Final from analyzer (F)",
     "C": "Correction (C)",
 }
-BATCH = {"dismiss": "dismissed", "document_amendment": "documented as amendments"}
+BATCH = {
+    "dismiss": "dismissed and not sent to CARE",
+    "document_amendment": "recorded as already corrected in CARE",
+}
+DECIDED = {
+    "posted": "Result sent to CARE.",
+    "dismissed": "Result dismissed. It was not sent to CARE.",
+    "amendment_documented": "Recorded. Lab Connect did not change the report in CARE.",
+}
 BATCH_LIMIT = 50
 REPEATABLE = {"completed", "reconciled", "rejected"}
 UNCERTAIN = {"unknown", "reconciliation", "rejected"}
@@ -105,8 +114,10 @@ def work_context(dashboard, api, *, search="", instrument=""):
                 if origin
                 else "",
                 "reports": list(reports.get(str(item["id"]), {}).values()),
+                # With results only, no order reaches the analyzer: just run the sample again.
                 "can_rerun": dashboard["permissions"]["review"]
-                and item["status"] in REPEATABLE,
+                and item["status"] in REPEATABLE
+                and item["mode"] != "results",
             }
         )
     return {
@@ -141,6 +152,7 @@ def review_context(dashboard, api, params):
             },
             "sample": accession,
             "cases": cases,
+            "can_retry": any(c["reason"] != REJECTED for c in cases),
             "reasons": [
                 {
                     "reason": reason,
@@ -295,10 +307,12 @@ def issue_context(dashboard, value):
     )
     if not issue:
         raise ConsoleError(404, "This issue is no longer open.")
-    if issue["code"] == "clinical_review":
+    if issue["code"] == "clinical_review" and issue["readable"]:
         raise ConsoleError(
             409, "Open Clinical review to record a decision about this result."
         )
+    if issue["code"] == "clinical_review":
+        issue = {**issue, "code": "unreadable"}
     return {
         "issue": issue,
         # Not from the dashboard: an open issue can outlive its recent assignment list.
@@ -391,7 +405,7 @@ def action(request, tab, dashboard, api):
                 **case_context(api, posted.get("analyte_id")),
             }
         if name == "case-decision":
-            api.post(
+            outcome = api.post(
                 "standalone-clinical-decision",
                 analyte_id=identifier(posted.get("analyte_id")),
                 data={
@@ -401,19 +415,27 @@ def action(request, tab, dashboard, api):
                 },
             )
             return review_redirect(
-                dashboard, api, request.GET, "Clinical review decision recorded."
+                dashboard, api, request.GET, DECIDED[outcome["status"]]
             )
         if name == "sample-retry":
-            outcome = api.post(
-                "standalone-clinical-sample-retry",
-                device_id=identifier(request.GET.get("machine")),
-                data={"accession": request.GET.get("sample", "")},
-            )
+            try:
+                outcome = api.post(
+                    "standalone-clinical-sample-retry",
+                    device_id=identifier(request.GET.get("machine")),
+                    data={"accession": request.GET.get("sample", "")},
+                )
+            except ConsoleError as exc:
+                if exc.status == 503:
+                    exc.detail += (
+                        " This sample’s results are kept, and Lab Connect will try "
+                        "again by itself."
+                    )
+                raise
             return review_redirect(
                 dashboard,
                 api,
                 request.GET,
-                f"{outcome['posted']} posted, {outcome['held']} still held.",
+                f"{outcome['posted']} sent to CARE, {outcome['held']} still on hold.",
             )
         if name == "batch-preview":
             return {
@@ -483,7 +505,7 @@ def action(request, tab, dashboard, api):
                 "disposition": posted.get("disposition", "reviewed"),
             },
         )
-        return api.redirect("Issue resolution recorded.")
+        return api.redirect("Problem marked as done.")
     if name in {"prepare-rerun", "rerun"}:
         pk = identifier(posted.get("assignment_id"))
         context = work_context(dashboard, api)

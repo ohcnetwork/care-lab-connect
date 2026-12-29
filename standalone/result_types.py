@@ -6,9 +6,7 @@ CARE stores every value as a string with an optional unit, and has no comparator
 
 NUMBER = {"quantity", "decimal", "integer"}
 TEXT = {"string", "text"}
-UNIT_CHANGED = (
-    "The analyzer unit and the approved CARE unit differ. Review the test match."
-)
+UNIT_CHANGED = "The analyzer sent a different unit from the one matched to CARE. In Settings, open this analyzer, step 3, and check the test."
 
 
 def _care(target):
@@ -61,12 +59,12 @@ def post_value(title, target, source):
     if typ != "numeric":
         return (
             None,
-            f"CARE {title} is a number; the analyzer sent text. Use a text observation or enter it manually.",
+            f"CARE {title} takes only numbers, and the analyzer sent text. Enter it in CARE by hand, then dismiss it here.",
         )
     if source["comparator"]:
         return (
             None,
-            f"CARE {title} is a number; a '<'/'>' limit needs a text observation or manual entry.",
+            f"CARE {title} takes only numbers, and the analyzer sent < or >. Enter it in CARE by hand, then dismiss it here.",
         )
     if kind == "integer" and not source["value"].lstrip("+-").isdigit():
         return None, f"CARE {title} expects a whole number."

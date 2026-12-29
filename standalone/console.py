@@ -264,6 +264,10 @@ def csrf_failure(request, reason=""):
 @csrf_protect
 def facility_page(request, facility):
     if not request.user.is_authenticated:
+        if request.method == "POST":
+            messages.warning(
+                request, "You were signed out, so your last change was not saved."
+            )
         return _login_redirect(request.get_full_path())
     grants = operators.permissions(request.user, facility)
     if not grants["read"]:
@@ -319,7 +323,7 @@ def facility_page(request, facility):
     except ConsoleError as exc:
         if (
             request.method == "POST"
-            and exc.status in {400, 409}
+            and exc.status in {400, 409, 503}
             and "dashboard" in context
         ):
             # A refused form stays on its page, with the reason on top.

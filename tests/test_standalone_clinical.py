@@ -744,6 +744,9 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
         self.assertEqual(rows.filter(disposition="posted").count(), 21)
         # CARE kept the values before the refused one; none is sent twice.
         self.assertEqual(len(self.reports[0]["observations"]), 21)
+        # Retry leaves the value CARE refused alone, with its reason.
+        retry_unknown_tube(receipt.pk, any_reason=True)
+        self.assertEqual(rows.get(code=refused).reason, REJECTED)
 
     def test_a_report_started_in_care_after_the_checks_gets_the_values(self):
         units = self.cbc()
@@ -793,7 +796,9 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
                     "reason", flat=True
                 )
             ),
-            {"The CARE order or specimen changed before posting."},
+            {
+                "The CARE order or specimen changed before posting. Press Retry this sample now."
+            },
         )
 
     def test_a_write_whose_answer_is_lost_is_never_sent_again(self):
@@ -1014,7 +1019,7 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
             SourceAnalyte.objects.get(receipt=receipt).reason,
             "The CBC test changed in CARE (observations added: Plateletcrit; "
             "removed: GRAN, GRAN_PER, LYM, LYM_PER, MID, MID_PER). "
-            "Approve it again in Settings: open the analyzer, step 3.",
+            "Check and save its tests again: Settings, open the analyzer, step 3.",
         )
         changed = Issue.objects.filter(code="activity_changed", open=True)
         self.assertEqual(changed.count(), 1)
@@ -1068,6 +1073,19 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
         self.assertEqual(row["retries"], 1)
         self.assertEqual(row["next_retry"], receipt.metadata["retry_at"])
         self.assertEqual(row["received_at"], receipt.received_at)
+
+    def test_an_unmatched_test_and_a_missing_order_say_different_things(self):
+        _, receipt = self.receive([("WBC", "10.7", "10*9/L"), ("MCV", "88", "fL")])
+        reasons = dict(
+            SourceAnalyte.objects.filter(receipt=receipt).values_list("code", "reason")
+        )
+        self.assertIn("has no CARE match", reasons["MCV"])
+        self.order["status"] = "completed"
+        _, receipt = self.receive([("WBC", "10.7", "10*9/L")])
+        self.assertIn(
+            "did not find one open order",
+            SourceAnalyte.objects.get(receipt=receipt).reason,
+        )
 
     def test_ignored_unmapped_test_is_kept_as_an_analyzer_record(self):
         url = self.base + f"devices/{self.device.pk}/ignore/"
@@ -1128,7 +1146,7 @@ class ResultTypeTable(SimpleTestCase):
     """One case per row of the analyzer value × CARE data type table that posts or holds."""
 
     def test_table(self):
-        from standalone.result_types import post_value
+        from standalone.result_types import UNIT_CHANGED, post_value
 
         def care(kind, unit=""):
             return {
@@ -1139,7 +1157,8 @@ class ResultTypeTable(SimpleTestCase):
         def sent(typ, value, unit="", comparator=""):
             return dict(value_type=typ, value=value, unit=unit, comparator=comparator)
 
-        number = "CARE T is a number; "
+        number = "CARE T takes only numbers, and the analyzer sent "
+        by_hand = ". Enter it in CARE by hand, then dismiss it here."
         cases = [
             (
                 care("quantity", "g/dL"),
@@ -1156,12 +1175,12 @@ class ResultTypeTable(SimpleTestCase):
             (
                 care("quantity", "g/dL"),
                 sent("numeric", "13", "g/L"),
-                "The analyzer unit and the approved CARE unit differ. Review the test match.",
+                UNIT_CHANGED,
             ),
             (
                 care("decimal"),
                 sent("numeric", "13", "g/L"),
-                "The analyzer unit and the approved CARE unit differ. Review the test match.",
+                UNIT_CHANGED,
             ),
             (
                 care("string"),
@@ -1176,7 +1195,7 @@ class ResultTypeTable(SimpleTestCase):
             (
                 care("quantity", "ng/mL"),
                 sent("numeric", "0.05", "ng/mL", "<"),
-                number + "a '<'/'>' limit needs a text observation or manual entry.",
+                number + "< or >" + by_hand,
             ),
             (care("text"), sent("numeric", "5.2", "mg/dL"), {"value": "5.2 mg/dL"}),
             (care("text", "mg/dL"), sent("numeric", "5.2", "mg/dL"), {"value": "5.2"}),
@@ -1185,8 +1204,7 @@ class ResultTypeTable(SimpleTestCase):
             (
                 care("integer"),
                 sent("text", "POSITIVE"),
-                number
-                + "the analyzer sent text. Use a text observation or enter it manually.",
+                number + "text" + by_hand,
             ),
             (
                 care("string"),

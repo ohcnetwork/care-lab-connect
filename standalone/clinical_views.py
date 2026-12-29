@@ -255,6 +255,8 @@ def samples(request, facility_id):
         .values(accession=F("run__accession"), device_id=F("run__device_id"))
         .annotate(
             held=Count("id"),
+            reasons=Count("reason", distinct=True),
+            reason=Max("reason"),
             received_at=Max("receipt__received_at"),
         )
         .order_by("-received_at", "accession", "device_id")

@@ -17,6 +17,7 @@ from labconnect.protocol import get_profile
 
 from .models import (
     ActivityBinding,
+    Issue,
     Mapping,
     SpecimenAlias,
     care_specimens,
@@ -237,12 +238,12 @@ def activity_change(device, panel):
         reason = (
             f"The {binding.title} test changed in CARE "
             f"({f'observations {what}' if what else 'its observation details changed'}). "
-            "Approve it again in Settings: open the analyzer, step 3."
+            "Check and save its tests again: Settings, open the analyzer, step 3."
         )
         # Hold reasons are stored in 240 characters.
         if len(reason) <= 240:
             return reason
-    return f"The {binding.title[:120]} test changed in CARE. Approve it again in Settings: open the analyzer, step 3."
+    return f"The {binding.title[:120]} test changed in CARE. Check and save its tests again: Settings, open the analyzer, step 3."
 
 
 def activity_evidence(device, panel):
@@ -808,6 +809,9 @@ def approve(device, data, user):
             revision=revision,
             approved_by=user,
         )
+    Issue.objects.filter(device=device, code="activity_changed", open=True).update(
+        open=False, resolution="The analyzer's tests were saved again."
+    )
     if not changed and not previous and device.activity_revision:
         return {
             "activity_revision": device.activity_revision,

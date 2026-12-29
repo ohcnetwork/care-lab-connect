@@ -73,7 +73,7 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; overflow-
 /* Table */
 .table-wrap { position: relative; overflow: auto; max-width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: .5rem; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
-th, td { padding: .5rem .75rem; border-bottom: 1px solid var(--border); vertical-align: middle; overflow-wrap: anywhere; }
+th, td { padding: .5rem .75rem; border-bottom: 1px solid var(--border); vertical-align: middle; overflow-wrap: break-word; }
 thead th { height: 2.5rem; background: var(--muted-background); }
 th { font-weight: 500; }
 tbody:last-child tr:last-child > * { border-bottom: none; }

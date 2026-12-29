@@ -93,7 +93,7 @@ def reconcile():
                     code="worker_retry",
                     open=True,
                     defaults={
-                        "detail": f"Processing pending: {cause(exc)} The worker will retry."[
+                        "detail": f"{cause(exc)} Lab Connect will try again by itself."[
                             :500
                         ]
                     },
@@ -122,7 +122,7 @@ def reconcile():
                 code="work_sync_failed",
                 open=True,
                 defaults={
-                    "detail": f"Order synchronization pending: {cause(exc)} The worker will retry, waiting longer after each failure (up to 10 minutes)."[
+                    "detail": f"{cause(exc)} Lab Connect will try again by itself, within 10 minutes."[
                         :500
                     ]
                 },

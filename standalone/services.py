@@ -50,7 +50,7 @@ def silent_minutes(device, last_receipt, now=None):
             return None
         start, end = hours
         hour = timezone.localtime(now).hour
-        if not (start <= hour < end if start <= end else not end <= hour < start):
+        if not (start <= hour < end if start < end else not end <= hour < start):
             return None
     return int((now - (last_receipt or device.created_at)).total_seconds() // 60)
 
@@ -97,7 +97,7 @@ def require_review(item, code, detail):
         assignment=item,
         code=code,
         open=True,
-        defaults={"detail": detail},
+        defaults={"detail": f"Sample {item.accession}: {detail}"},
     )
 
 
@@ -156,7 +156,7 @@ def revise_assignment(
             require_review(
                 child,
                 "amended_rerun",
-                "The order changed after the repeat could have started. Verify at the bench.",
+                "The order changed in CARE after a repeat was sent to the analyzer. Check on the analyzer which tests it ran, then press Mark as done and say what you saw.",
             )
         child.save(update_fields=["status"])
     if item.status in {"available", "claimed", "canceled"}:
@@ -167,7 +167,7 @@ def revise_assignment(
         require_review(
             item,
             "amended_after_presentation",
-            "The order changed after presentation. Confirm the instrument run before proceeding.",
+            "The order changed in CARE after it was sent to the analyzer. Check on the analyzer which tests it ran, then press Mark as done and say what you saw.",
         )
     item.assays = assays
     item.accession = accession
@@ -269,7 +269,7 @@ def expire_attempts(device):
             require_review(
                 item,
                 "unknown_delivery",
-                "No definitive instrument outcome was recorded. Check the instrument worklist.",
+                "The analyzer did not say whether it got this order. Check its worklist, then press Mark as done and say what you saw.",
             )
         attempt.save(update_fields=["status", "updated_at"])
 
@@ -391,7 +391,7 @@ def outcome(device, attempt, state, response, transmission=None):
         require_review(
             item,
             "instrument_" + state,
-            "Check the instrument worklist and resolve this delivery before a repeat.",
+            "The analyzer refused this order, or did not say whether it got it. Check its worklist, then press Mark as done and say what you saw.",
         )
     audit(
         device.gateway,

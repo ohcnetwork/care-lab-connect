@@ -24,6 +24,7 @@ from standalone.clinical_models import (
     TubeAlias,
     TubeLink,
 )
+from standalone.clinical_results import REJECTED
 from standalone.models import Assignment, Audit, Device, Gateway, Issue, Receipt
 from standalone.operators import role_names
 from standalone.tasks import WORKER_NAME
@@ -187,7 +188,7 @@ class ClinicalConsoleTests(TestCase):
             self.review.replace("clinical-review", "bench-overview")
         )
         self.assertContains(page, "No results for 45 min")
-        self.assertContains(page, "Check the middleware is open.")
+        self.assertContains(page, "its network cable is in")
         self.assertNotIn(b"SAMPLE-PRIVATE", Client().get("/health/status/").content)
         r = self.analyte("posted").receipt
         Receipt.objects.filter(pk=r.pk).update(received_at=ago + timedelta(minutes=20))
@@ -217,6 +218,8 @@ class ClinicalConsoleTests(TestCase):
             self.assertEqual(silent(13), [], "13:00 UTC is 18:30 IST")
             with override_settings(LABCONNECT_LAB_HOURS=lab_hours("off")):
                 self.assertEqual(silent(3), [], "turned off")
+            with override_settings(LABCONNECT_LAB_HOURS=lab_hours("0,24")):
+                self.assertEqual(len(silent(20)), 1, "open all day")
             with override_settings(LABCONNECT_LAB_HOURS=lab_hours("1,4")):
                 self.assertEqual(len(silent(20)), 1, "20:00 UTC is 01:30 IST")
                 self.assertEqual(silent(0), [], "00:00 UTC is 05:30 IST")
@@ -280,7 +283,7 @@ class ClinicalConsoleTests(TestCase):
         self.dev.save(update_fields=["paused"])
         held = self.browser.get(self.review)
         self.assertContains(held, "Review tests")
-        self.assertContains(held, "<td>1</td>", html=False)
+        self.assertContains(held, '<td data-label="Held tests">1</td>', html=False)
         preview = self.post(self.review, "case-preview", analyte_id=row.pk)
         self.assertContains(preview, "4.11")
         self.assertContains(preview, "5.20")
@@ -339,7 +342,7 @@ class ClinicalConsoleTests(TestCase):
         )
         listing = self.browser.get(self.review)
         self.assertContains(listing, "Review tests<span", count=1)
-        self.assertContains(listing, "<td>2</td>", html=False)
+        self.assertContains(listing, '<td data-label="Held tests">2</td>', html=False)
         self.assertNotContains(listing, "Check platelet clumps.")
         for row in (first, second):
             Issue.objects.create(
@@ -351,7 +354,7 @@ class ClinicalConsoleTests(TestCase):
         overview = self.browser.get(
             self.review.replace("clinical-review", "bench-overview")
         )
-        self.assertContains(overview, "Results are held for a decision.", count=1)
+        self.assertContains(overview, "Lab Connect was not sure about these", count=1)
         self.assertNotContains(overview, "Check platelet clumps.")
         self.assertNotContains(listing, "Preview result")
         detail = self.review + f"&sample=SAMPLE-PRIVATE-42&machine={self.dev.pk}&page=1"
@@ -401,7 +404,7 @@ class ClinicalConsoleTests(TestCase):
             self.review + "&page=1&q=paged-0", [u.replace("&amp;", "&") for u in back]
         )
         self.assertContains(
-            self.browser.get(self.review + "&q=NOPE"), "No held samples match"
+            self.browser.get(self.review + "&q=NOPE"), "Nothing is on hold for “NOPE”"
         )
         self.assertNotContains(two, "Next page")
         links = [u.replace("&amp;", "&") for u in Inputs(two.content).links]
@@ -410,10 +413,57 @@ class ClinicalConsoleTests(TestCase):
         back = Inputs(self.browser.get(paged).content).links
         self.assertIn(self.review + "&page=2", [u.replace("&amp;", "&") for u in back])
 
+    def test_overview_lists_each_cause_once_and_closes_an_unreadable_result(self):
+        overview = self.review.replace("clinical-review", "bench-overview")
+        unreadable = self.analyte("review").receipt
+        SourceAnalyte.objects.filter(receipt=unreadable).delete()
+        issue = Issue.objects.create(
+            device=self.dev,
+            receipt=unreadable,
+            code="clinical_review",
+            detail="The result was cut short.",
+        )
+        page = self.browser.get(overview)
+        self.assertContains(page, "Result could not be read")
+        self.assertContains(page, "The result was cut short.")
+        self.assertContains(page, "Could not be read")
+        self.assertEqual(
+            self.post(
+                self.worklist,
+                "resolve",
+                issue_id=issue.pk,
+                reason="Sent again from the analyzer.",
+                disposition="reviewed",
+            ).status_code,
+            303,
+        )
+        self.assertNotContains(self.browser.get(overview), "was cut short")
+
+        def care_reachable():
+            return Client().get("/health/status/").json()["care_reachable"]
+
+        for accession in ("WAITING-1", "WAITING-2"):
+            Issue.objects.create(
+                device=self.dev,
+                receipt=self.analyte("pending", accession).receipt,
+                code="worker_retry",
+                detail="Something went wrong inside Lab Connect.",
+            )
+        self.assertTrue(care_reachable(), "the cause is not CARE")
+        Issue.objects.filter(code="worker_retry").update(detail="CARE did not answer.")
+        self.assertFalse(care_reachable())
+        page = self.browser.get(overview)
+        self.assertContains(page, "Results are waiting to go to CARE", count=1)
+        self.assertContains(page, "Clears by itself")
+
     def test_retry_sample_button_shows_the_outcome(self):
-        self.analyte("review")
+        held = self.analyte("review")
         detail = self.review + f"&sample=SAMPLE-PRIVATE-42&machine={self.dev.pk}&page=1"
         self.assertContains(self.browser.get(detail), "Retry this sample now</button>")
+        SourceAnalyte.objects.filter(pk=held.pk).update(reason=REJECTED)
+        # Retry never sends a value CARE refused, so it is not offered for one.
+        self.assertNotContains(self.browser.get(detail), "Retry this sample now<")
+        SourceAnalyte.objects.filter(pk=held.pk).update(reason=held.reason)
         with patch(
             "standalone.clinical_views.retry_sample",
             return_value={"posted": 4, "held": 18},
@@ -421,7 +471,7 @@ class ClinicalConsoleTests(TestCase):
             done = self.post(detail, "sample-retry")
             self.assertEqual(done.status_code, 303)
             self.assertContains(
-                self.browser.get(done["Location"]), "4 posted, 18 still held."
+                self.browser.get(done["Location"]), "4 sent to CARE, 18 still on hold."
             )
             device, accession, actor = retry.call_args.args
             self.assertEqual(
@@ -480,7 +530,7 @@ class ClinicalConsoleTests(TestCase):
         self.assertEqual(done.redirect_chain[-1][0], detail)
         self.assertContains(
             done,
-            "1 result dismissed. Changed since the preview, so preview again: MPV.",
+            "1 result dismissed and not sent to CARE. Changed since the preview, so preview again: MPV.",
         )
         dispositions = dict(
             SourceAnalyte.objects.filter(pk__in=[pdw.pk, mpv.pk, hgb.pk]).values_list(

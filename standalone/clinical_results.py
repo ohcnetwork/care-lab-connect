@@ -114,6 +114,13 @@ TUBE_RETRY = {
     "CARE has no specimen with this sample ID. Check the ID on the tube, and that the sample was collected in CARE.",
     "Several specimens in CARE share this sample ID and none is on an order Lab Connect can see. Give each tube its own sample ID in CARE.",
     "The sample is in CARE but the Lab Connect service account can't read it. Add the lab's organisation to the patient's encounter, or put the order's location under the lab's organisation.",
+    "CARE has no specimen with this sample ID yet (will retry). If it stays held, check the ID on the tube and that the sample was collected in CARE.",
+    "Several CARE specimens share this sample ID, and none is on an order Lab Connect can see. Give each tube its own sample ID in CARE.",
+    "CARE refused the lookup (403). Check the Lab Connect service account's role on the department of the patient's encounter, or add the lab's organisation to the encounter.",
+    "This sample ID belongs to a specimen at another CARE facility.",
+    "CARE found the specimen but Lab Connect can't read its order. Check the order still exists and the service account can read it.",
+    "CARE's specimen for this sample ID is not on its order exactly once. Check the specimen and order in CARE.",
+    "This sample ID is on more than one patient visit in CARE. Give each patient's tube its own sample ID in CARE, then resolve this issue.",
     SHARED_VISITS,
     *(text for key, text in LOOKUP.items() if key not in {"short", "blocked"}),
 }
@@ -202,8 +209,14 @@ def _match(row, parsed, allow_new):
             if valid_order(owner, owner, tube) and order_in_scope(owner):
                 if changed := activity_change(dev, care.panel(owner)):
                     raise NeedsReview(changed)
+        if not Mapping.objects.filter(
+            device=dev, direction="result", source_code=row.code
+        ).exists():
+            raise NeedsReview(
+                "This analyzer test has no CARE match. In Settings, open this analyzer, step 3, and match it or tick Ignore. After matching, press Preview result here to send this value."
+            )
         raise NeedsReview(
-            "Check the ordered test, its test match and the exact run. No single current order matches this result."
+            "Lab Connect did not find one open order for this test. In CARE, check that the order is active, its report is not signed, and the specimen is the right type. Then press Retry this sample now."
         )
     work, assay, mapped = matches[0]
     owner, tube = tubes[str(work.specimen_id)]
@@ -216,7 +229,7 @@ def _match(row, parsed, allow_new):
     )
     if not allow_new and row.mapping.created_at > row.receipt.captured_at:
         raise NeedsReview(
-            "The test match was approved after this result arrived. Preview the result with the current match."
+            "This test was matched in Settings after the result arrived. Press Preview result, check the value, then send it to CARE."
         )
     # A test copy replays a stored result, so the order was never sent to the analyzer.
     eligible = (
@@ -247,10 +260,12 @@ def _match(row, parsed, allow_new):
         or not may_post(dev, test_copy)
     ):
         raise NeedsReview(
-            "The CARE order or specimen is no longer eligible for this result."
+            "The CARE order was cancelled or completed, or its specimen is not marked collected. Check both in CARE, then press Retry this sample now."
         )
     if datetime.fromisoformat(order["created_date"]) > row.receipt.captured_at:
-        raise NeedsReview("This order was created after the result was captured.")
+        raise NeedsReview(
+            "This order was made in CARE after the sample was run, so its result is not sent. Check the name on the tube, enter the value in CARE by hand, then dismiss it here."
+        )
     panel = care.panel(order)
     defs = [
         d
@@ -289,7 +304,9 @@ def _value(row, definition):
         for f in a["flags"]
     }
     if source["flags"] and source["flags"] not in flags:
-        raise NeedsReview("The analyzer flag is not approved for this analyzer test.")
+        raise NeedsReview(
+            "The analyzer put a flag on this value that Lab Connect does not know. Check it on the analyzer. If the value is good, enter it in CARE by hand, then dismiss it here."
+        )
     if source["unit"] != row.mapping.unit:
         raise NeedsReview(UNIT_CHANGED)
     value, reason = post_value(definition["title"], target, source)
@@ -324,9 +341,7 @@ def _save_original(row, previous):
 def _matching_report(care, order, anchor, marker):
     reports = order.get("diagnostic_reports") or []
     if any(r["status"] == "final" for r in reports):
-        raise NeedsReview(
-            "A signed CARE report exists. Follow the laboratory amendment procedure."
-        )
+        raise NeedsReview(SIGNED)
     if anchor.report_id:
         selected = [r for r in reports if r["id"] == str(anchor.report_id)]
     elif anchor.attempted_at:
@@ -387,7 +402,9 @@ def _report(care, order, row):
     panel = care.panel(order)
     codes = (panel or {}).get("diagnostic_report_codes") or []
     if len(codes) > 1:
-        raise NeedsReview("Select the diagnostic report code for this panel in CARE.")
+        raise NeedsReview(
+            "In CARE, this test is set up with more than one report code. Ask a CARE administrator to keep only one, then press Retry this sample now."
+        )
     payload = {
         "service_request": order["id"],
         "status": "preliminary",
@@ -409,7 +426,9 @@ def _report(care, order, row):
     # The order now lists the new report: read it again before any value goes in.
     current = care.order(order["id"])
     if not current:
-        raise NeedsReview("The CARE order or specimen changed before posting.")
+        raise NeedsReview(
+            "The CARE order or specimen changed before posting. Press Retry this sample now."
+        )
     return _matching_report(care, current, anchor, marker)
 
 
@@ -440,7 +459,7 @@ def _readback(row, care):
             row.reason = ""
             return
     raise NeedsReview(
-        "It is unclear whether CARE saved this result. Compare the CARE report with the analyzer value; Lab Connect will not send it again."
+        "Lab Connect could not confirm that CARE saved this value, and will not send it again. Open the CARE report. If the value is missing, enter it by hand. Then dismiss it here."
     )
 
 
@@ -473,16 +492,12 @@ def _prepare(row, parsed, allow_new):
             ]
             if len(current) == 1:
                 row.original_value = current[0]["value"]
-            raise NeedsReview(
-                "Proposed correction. Compare the original and use the laboratory amendment procedure."
-            )
+            raise NeedsReview(CORRECTED)
     care, order, definition = _match(row, parsed, allow_new)
     previous = _previous(care, order, definition["id"])
     _save_original(row, previous)
     if row.source["status"] == "C":
-        raise NeedsReview(
-            "Proposed correction. Review the original and use the laboratory amendment procedure."
-        )
+        raise NeedsReview(CORRECTED)
     if previous:
         prior_ids = [o["id"] for _, o in previous]
         if SourceAnalyte.objects.filter(
@@ -499,13 +514,9 @@ def _prepare(row, parsed, allow_new):
             ).exists()
         )
         if not safe_repeat:
-            raise NeedsReview(
-                "A result for this test already exists in CARE. Review the manual entry, repeat or proposed amendment."
-            )
+            raise NeedsReview(ALREADY_THERE)
     if any(r["status"] == "final" for r in order.get("diagnostic_reports", [])):
-        raise NeedsReview(
-            "A signed CARE report exists. Follow the laboratory amendment procedure."
-        )
+        raise NeedsReview(SIGNED)
     return care, order, definition, _value(row, definition)
 
 
@@ -529,7 +540,7 @@ def _current_work(row, panel, tube, order):
         or not may_post(work.device, row.receipt.metadata.get("test_copy") is True)
     ):
         raise NeedsReview(
-            "The lab PC, analyzer or worklist entry changed before posting to CARE."
+            "The lab PC, analyzer or worklist entry changed before posting to CARE. Press Retry this sample now."
         )
     targets = [
         d
@@ -542,7 +553,9 @@ def _current_work(row, panel, tube, order):
     if not mapped or str(row.mapping_id) not in {
         m["id"] for m in mapped["result_mappings"]
     }:
-        raise NeedsReview("The approved test match changed before posting to CARE.")
+        raise NeedsReview(
+            "The approved test match changed before posting to CARE. Press Retry this sample now."
+        )
 
 
 def _fresh_target(care, order, definition, row, components=()):
@@ -553,7 +566,7 @@ def _fresh_target(care, order, definition, row, components=()):
     ]
     if not fresh:
         raise NeedsReview(
-            "The sample changed before posting. Check the sample ID in CARE."
+            "The sample changed before posting. Check the sample ID in CARE, then press Retry this sample now."
         )
     owner, tube = fresh[0]
     current_order = owner if owner["id"] == order["id"] else care.order(order["id"])
@@ -562,7 +575,9 @@ def _fresh_target(care, order, definition, row, components=()):
         or not valid_order(current_order, owner, tube)
         or current_order.get("modified_date") != order.get("modified_date")
     ):
-        raise NeedsReview("The CARE order or specimen changed before posting.")
+        raise NeedsReview(
+            "The CARE order or specimen changed before posting. Press Retry this sample now."
+        )
     available_panel = care.panel(current_order)
     for member in (row, *components):
         _current_work(member, available_panel, tube, current_order)
@@ -572,7 +587,9 @@ def _fresh_target(care, order, definition, row, components=()):
     if (available_panel or {}).get(
         "status"
     ) != "active" or definition not in eligible_definitions:
-        raise NeedsReview("The ordered test changed in CARE before posting.")
+        raise NeedsReview(
+            "The ordered test changed in CARE before posting. Press Retry this sample now."
+        )
     return current_order
 
 
@@ -618,7 +635,10 @@ def _source_note(row):
     )
 
 
-REJECTED = "CARE rejected this result and saved nothing. Check the value and enter it in CARE by hand; Lab Connect will not send it again."
+CORRECTED = "The analyzer sent a corrected value, so it was not sent to CARE. Compare the two. If CARE is wrong, correct it there by the laboratory amendment procedure, then record that here."
+SIGNED = "The CARE report for this order is already signed, so nothing was changed. Compare it with this value. If the report is wrong, correct it in CARE by the laboratory amendment procedure."
+ALREADY_THERE = "CARE already has a value for this test, so this one was not sent. Compare the two. If CARE is right, dismiss this one. If CARE is wrong, correct it in CARE by hand first."
+REJECTED = "CARE refused this value and saved nothing. Lab Connect will not send it again. Check the value, enter it in CARE by hand, then dismiss it here."
 
 
 @dataclass(eq=False)
@@ -761,7 +781,9 @@ def _post(plans):
                 not _report_identity(report, current)
                 or report["status"] != "preliminary"
             ):
-                raise NeedsReview("The CARE report changed before posting.")
+                raise NeedsReview(
+                    "The CARE report changed before posting. Press Retry this sample now."
+                )
             targets = set()
             for plan in live:
                 existing = [
@@ -776,9 +798,7 @@ def _post(plans):
                         "A result now exists in the selected CARE report. Compare it before posting."
                     )
                 elif plan.definition["id"] in targets:
-                    held[plan] = NeedsReview(
-                        "A result for this test already exists in CARE. Review the manual entry, repeat or proposed amendment."
-                    )
+                    held[plan] = NeedsReview(ALREADY_THERE)
                 targets.add(plan.definition["id"])
             live = [p for p in live if p not in held]
             if not live:
@@ -862,7 +882,7 @@ def _finish(row):
                 code="partial_run",
                 open=True,
                 defaults={
-                    "detail": "Partial run. Await the remaining assigned results before any repeat."
+                    "detail": f"Sample {work.accession}: some ordered tests have not reached CARE. Look for the sample in Clinical review. If nothing is on hold there, check that the analyzer finished all its tests."
                 },
             )
 
@@ -888,7 +908,7 @@ def process_receipt(receipt_id):
                 parse_problem(
                     receipt.wire,
                     exc,
-                    "The analyzer data does not match its approved profile. Check the selected host mode.",
+                    "The result was cut short or is not in the format this analyzer model sends, so it did not go to CARE. Check that the analyzer’s LIS settings were not changed, then send the result again from the analyzer.",
                 ),
             )
             receipt.status = "review"
@@ -943,7 +963,7 @@ def _process(receipt, parsed):
         try:
             if conflict:
                 raise NeedsReview(
-                    "This analyzer message or run conflicts with an earlier one. Compare both messages."
+                    "This message does not agree with an earlier one from the analyzer. Compare the value on the analyzer with CARE. If CARE is missing the right value, enter it by hand, then dismiss it here."
                 )
             if run.sample_kind != "patient":
                 row.disposition = "control"
@@ -1043,9 +1063,12 @@ def retry_unknown_tube(receipt_id, any_reason=False):
             return receipt.status
         held = SourceAnalyte.objects.filter(receipt=receipt, disposition="review")
         with transaction.atomic():
-            (held if any_reason else held.filter(reason__in=TUBE_RETRY)).update(
-                disposition="pending", reason=""
-            )
+            # A value CARE refused is never sent again, so its reason stays.
+            (
+                held.exclude(reason=REJECTED)
+                if any_reason
+                else held.filter(reason__in=TUBE_RETRY)
+            ).update(disposition="pending", reason="")
             receipt.status = "pending"
             receipt.save(update_fields=["status"])
     return process_receipt(receipt_id)
@@ -1138,7 +1161,9 @@ def preview(row):
             )
         )
         try:
-            if consistent and row.attempted_at:
+            if row.reason == REJECTED:
+                detail["reprocess_blocked"] = "CARE refused this value."
+            elif consistent and row.attempted_at:
                 _readback(row, scoped(row.run.device.gateway.facility_id))
                 detail["can_reprocess"] = row.disposition == "posted"
             elif not consistent:
