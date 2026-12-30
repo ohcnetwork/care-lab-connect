@@ -1,0 +1,44 @@
+name: Rebuild field setup guide PDF
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/field-setup-guide.md
+      - docs/field-setup-result-path.svg
+      - scripts/field_guide_pdf.py
+      - .github/workflows/field-guide.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: field-guide-pdf
+  cancel-in-progress: false
+
+jobs:
+  pdf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install PDF build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-liberation
+          python3 -m venv /tmp/pdf
+          /tmp/pdf/bin/pip install markdown==3.11.5 weasyprint==70.0
+      - name: Build the PDF
+        env:
+          SOURCE_DATE_EPOCH: '0' # fixed font timestamps, so an unchanged guide gives identical bytes
+        run: /tmp/pdf/bin/python scripts/field_guide_pdf.py docs/field-setup-guide.pdf
+      - name: Commit the PDF if it changed
+        run: |
+          git diff --quiet -- docs/field-setup-guide.pdf && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Rebuild field setup guide PDF [skip ci]" -- docs/field-setup-guide.pdf
+          git push origin HEAD:main
