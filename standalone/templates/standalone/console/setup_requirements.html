@@ -5,9 +5,8 @@
   <form method="post" class="stack">
     {% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="review_state" value="{{ review_state }}">
     {% for activity in plan.activities %}
-      <section class="card" aria-labelledby="activity-{{ forloop.counter }}">
-        <div class="card-head"><h4 id="activity-{{ forloop.counter }}">{% care_link "activity" activity.slug activity.title %}</h4>{% if activity.version %}<span class="muted">v{{ activity.version }}</span>{% endif %}</div>
-        <div class="card-body">
+      <section class="stack" aria-labelledby="activity-{{ forloop.counter }}">
+        <div class="section-head"><h4 id="activity-{{ forloop.counter }}">{% care_link "activity" activity.slug activity.title %}</h4>{% if activity.version %}<span class="muted">v{{ activity.version }}</span>{% endif %}</div>
           {% for s in activity.specimens %}<dl class="facts specimen">
             <dt>CARE specimen</dt><dd>{% care_link "specimen" s.slug s.title %} <span class="muted">{{ s.type }}</span></dd>
             {% if s.choosable %}<dt>{% if plan.specimen_options|length == 1 %}Analyzer specimen{% else %}<label for="specimen-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">Analyzer specimen</label>{% endif %}</dt>
@@ -24,7 +23,6 @@
               <td><span class="badge{% if o.status == "approved" %} success{% elif o.status == "matched" %} info{% elif o.status == "conflict" or o.status == "select" %} warning{% endif %}">{{ o.status|status_label }}</span>{% if o.reason %}<small>{{ o.reason }}</small>{% endif %}</td>
             </tr>{% endfor %}</tbody>
           </table></div>
-        </div>
       </section>
     {% empty %}
       <div class="alert"><strong>Remove all tests from this analyzer</strong><p>Saving with no tests stops its results going to CARE automatically.</p>

@@ -4,7 +4,7 @@
 <div class="stack">
   {% if issue %}{% include "standalone/console/clinical_issue.html" %}{% endif %}
   {% if repeat_work %}
-    <section class="panel stack" aria-labelledby="rerun-heading" id="rerun">
+    <section class="card stack" aria-labelledby="rerun-heading" id="rerun">
       <h2 id="rerun-heading">Authorize a separate rerun</h2>
       <p>Record why {{ repeat_work.instrument }} should repeat the tests on sample <strong>{{ repeat_work.accession }}</strong>. The original run and its send history stay on the worklist.</p>
       <form method="post" action="{{ section_url }}" class="stack">{% csrf_token %}
@@ -16,8 +16,8 @@
     </section>
   {% endif %}
   {% if show_provenance %}{% include "standalone/console/clinical_provenance.html" %}{% endif %}
-  <section class="panel stack" aria-labelledby="assigned-work-heading">
-    <div class="panel-head"><h2 id="assigned-work-heading">Assigned work</h2><span class="badge">{{ work_rows|length }}</span></div>
+  <section class="stack" aria-labelledby="assigned-work-heading">
+    <div class="section-head"><h2 id="assigned-work-heading">Assigned work</h2><span class="badge">{{ work_rows|length }}</span></div>
     <form class="row" method="post" action="{{ section_url }}">{% csrf_token %}
       <input type="hidden" name="action" value="filter-work">
       <label class="field">Find sample ID <input type="search" name="search" maxlength="255" value="{{ search }}" autocomplete="off"></label>

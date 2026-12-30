@@ -2,15 +2,12 @@
 <p>Run one sample on the analyzer, the same way you would for a patient. When the analyzer sends the result it appears below, and you confirm it is the sample you ran. Nothing is sent to CARE yet.</p>
 {% include "standalone/console/setup_connection.html" %}
 {% if permissions.review %}
-<section class="card" aria-labelledby="run-heading">
-  <div class="card-head"><h3 id="run-heading">Check the test sample</h3></div>
-  <div class="card-body">
+<section class="card stack" aria-labelledby="run-heading">
+  <h3 id="run-heading">Check the test sample</h3>
   {% if test_receipts %}
     <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}">
-      <div class="row">
-        <div class="field"><label for="f-receipt">Result received</label><select id="f-receipt" name="receipt_id" required aria-describedby="f-receipt-hint">{% if test_receipts|length != 1 %}<option value="">Choose a result</option>{% endif %}{% for r in test_receipts %}<option value="{{ r.id }}">{{ r.received_at|display_time }} · sample {{ r.accession }} · {% if r.covers %}{{ r.covers|join:", " }}{% else %}no matched tests{% endif %}{% if r.complete %} · has every test still missing{% endif %}</option>{% endfor %}</select><small class="muted" id="f-receipt-hint">Results from the last 14 days, with the matched tests each one has.</small></div>
-        <div class="field"><label for="f-barcode">Sample barcode</label><input id="f-barcode" name="barcode" autocomplete="off" maxlength="180" required aria-describedby="f-barcode-hint"><small class="muted" id="f-barcode-hint">Scan or type the barcode on the tube you ran.</small></div>
-      </div>
+      <div class="field"><label for="f-receipt">Result received</label><select id="f-receipt" name="receipt_id" required aria-describedby="f-receipt-hint">{% if test_receipts|length != 1 %}<option value="">Choose a result</option>{% endif %}{% for r in test_receipts %}<option value="{{ r.id }}">{{ r.received_at|display_time }} · sample {{ r.accession }} · {% if r.covers %}{{ r.covers|join:", " }}{% else %}no matched tests{% endif %}{% if r.complete %} · has every test still missing{% endif %}</option>{% endfor %}</select><small class="muted" id="f-receipt-hint">Results from the last 14 days, with the matched tests each one has.</small></div>
+      <div class="field"><label for="f-barcode">Sample barcode</label><input id="f-barcode" name="barcode" autocomplete="off" maxlength="180" required aria-describedby="f-barcode-hint"><small class="muted" id="f-barcode-hint">Scan or type the barcode on the tube you ran.</small></div>
       {% if still_missing %}<div><strong>Still needed from a test sample</strong><ul>{% for m in still_missing %}<li><strong>{{ m.key.0 }}</strong> ({{ m.key.1 }}, {{ m.key.2 }}) · {% for e in m.expects %}{% include "standalone/console/setup_expects.html" %}{% if not forloop.last %}; {% endif %}{% endfor %}</li>{% endfor %}</ul></div>{% endif %}
       <label><input type="checkbox" name="connection_ok" value="yes" required> I ran this sample on {{ machine.name }}, and it is connected to this lab PC.</label>
       <div><button class="btn" name="action" value="inspect-receipt">Check this sample</button></div>
@@ -18,23 +15,19 @@
     <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}">
       <h4>Send a test copy</h4>
       <p class="muted">Sends a copy of a received result to a CARE test sample, with the same results but without patient details. This one does go to CARE, before or after go-live, so you can check the path into CARE without running a new sample.</p>
-      <div class="row">
-        <label class="field">Result to copy<select name="receipt_id" required>{% if test_receipts|length != 1 %}<option value="">Choose a result</option>{% endif %}{% for r in test_receipts %}<option value="{{ r.id }}">{{ r.received_at|display_time }} · sample {{ r.accession }}</option>{% endfor %}</select></label>
-        <div class="field"><label for="f-test-sample">CARE test sample ID</label><input id="f-test-sample" name="sample_id" autocomplete="off" minlength="5" maxlength="96" required aria-describedby="f-test-sample-hint"><small class="muted" id="f-test-sample-hint">A collected test sample in CARE. Results are posted to its orders.</small></div>
-      </div>
+      <label class="field">Result to copy<select name="receipt_id" required>{% if test_receipts|length != 1 %}<option value="">Choose a result</option>{% endif %}{% for r in test_receipts %}<option value="{{ r.id }}">{{ r.received_at|display_time }} · sample {{ r.accession }}</option>{% endfor %}</select></label>
+      <div class="field"><label for="f-test-sample">CARE test sample ID</label><input id="f-test-sample" name="sample_id" autocomplete="off" minlength="5" maxlength="96" required aria-describedby="f-test-sample-hint"><small class="muted" id="f-test-sample-hint">A collected test sample in CARE. Results are posted to its orders.</small></div>
       <div><button class="btn btn-secondary" name="action" value="test-copy">Send a test copy</button></div>
     </form>
   {% else %}<p class="muted" role="status">Waiting for the analyzer to send a result. This page checks again every 30 seconds.</p>{% endif %}
-  </div>
 </section>
 {% else %}<p class="muted">Checking a test sample requires review permission.</p>{% endif %}
 {% if machine.commissioning.analytes %}
-<section class="card" aria-labelledby="results-heading">
-  <div class="card-head"><h3 id="results-heading">Results from the test sample</h3><span class="muted">{% with n=machine.commissioning.receipt_ids|length|default:1 %}From {{ n }} sample{{ n|pluralize }}{% endwith %}</span></div>
-  <div class="card-body stack"><p class="muted">Compare these with the analyzer’s printout. Checking another sample adds the tests it covers; a repeat replaces earlier values.</p>
+<section class="stack" aria-labelledby="results-heading">
+  <div class="section-head"><h3 id="results-heading">Results from the test sample</h3><span class="muted">{% with n=machine.commissioning.receipt_ids|length|default:1 %}From {{ n }} sample{{ n|pluralize }}{% endwith %}</span></div>
+  <p class="muted">Compare these with the analyzer’s printout. Checking another sample adds the tests it covers; a repeat replaces earlier values.</p>
   <div class="table-wrap"><table><thead><tr><th scope="col">Analyzer test</th><th scope="col">Specimen</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Matched to CARE</th></tr></thead>
   <tbody>{% for o in machine.commissioning.analytes %}<tr><th scope="row">{{ o.code }}</th><td>{{ o.source_specimen }}</td><td>{{ o.value }}</td><td>{{ o.unit }}</td><td>{% if o.mapped %}<span class="badge success">Yes</span>{% else %}<span class="badge warning">Not matched</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
-  </div>
 </section>
 {% endif %}
 {% if machine.commissioning.connection_ok %}<div><a class="btn" href="{{ next_url }}">Continue</a></div>{% endif %}

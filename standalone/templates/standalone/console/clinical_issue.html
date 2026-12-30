@@ -1,6 +1,6 @@
 {% load console_display %}
-<section class="panel stack" aria-labelledby="issue-heading" id="issue-resolution">
-  <div class="panel-head"><h2 id="issue-heading">Resolve issue</h2><span class="badge warning">{{ issue.code|status_label }}</span></div>
+<section class="card stack" aria-labelledby="issue-heading" id="issue-resolution">
+  <div class="section-head"><h2 id="issue-heading">Resolve issue</h2><span class="badge warning">{{ issue.code|status_label }}</span></div>
   <p><strong>{{ issue_instrument }}</strong></p>
   <p>{{ issue.detail }}</p>
   <form method="post" action="{{ section_url }}#issue-resolution" class="stack">{% csrf_token %}

@@ -5,9 +5,9 @@
   {% if case %}{% include "standalone/console/clinical_decision.html" %}{% endif %}
   {% if batch %}{% include "standalone/console/clinical_batch.html" %}{% endif %}
   {% if sample %}
-  <section class="panel stack" aria-labelledby="clinical-cases-heading">
+  <section class="stack" aria-labelledby="clinical-cases-heading">
     <p><a href="{{ list_url }}">Back to all samples on hold</a></p>
-    <div class="panel-head"><h2 id="clinical-cases-heading">Sample {{ sample.accession }} · {{ sample.instrument }}</h2><span class="badge">{{ cases|length }} held</span></div>
+    <div class="section-head"><h2 id="clinical-cases-heading">Sample {{ sample.accession }} · {{ sample.instrument }}</h2><span class="badge">{{ cases|length }} held</span></div>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Held results for sample {{ sample.accession }}" id="sample-tests"><table>
       <thead><tr><th scope="col"><span class="sr-only">Select</span></th><th scope="col">Analyzer test</th><th scope="col">Analyzer value</th><th scope="col">Original CARE value</th><th scope="col">Arrived</th><th scope="col">Lookups retried</th><th scope="col">Action</th></tr></thead>
       {% for g in reasons %}<tbody>
@@ -23,8 +23,8 @@
     <p class="muted" id="sample-retry-help">Looks up every held test in CARE again. Tests that now match are posted; the rest stay held.</p>{% endif %}
   </section>
   {% else %}
-  <section class="panel stack" aria-labelledby="clinical-cases-heading">
-    <div class="panel-head"><h2 id="clinical-cases-heading">Samples with results on hold</h2><span class="badge">{{ listing.count }}</span></div>
+  <section class="stack" aria-labelledby="clinical-cases-heading">
+    <div class="section-head"><h2 id="clinical-cases-heading">Samples with results on hold</h2><span class="badge">{{ listing.count }}</span></div>
     <form method="get" class="row" role="search" aria-label="Find a sample on hold"><input type="hidden" name="tab" value="clinical-review">
       <label class="field">Find sample ID <input type="search" name="q" value="{{ search }}" maxlength="255" autocomplete="off"></label>
       <button type="submit" class="btn btn-secondary">Search</button>{% if search %}<a href="?tab=clinical-review">Clear search</a>{% endif %}

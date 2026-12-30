@@ -1,6 +1,6 @@
 {% load console_display %}
-<section class="panel stack" aria-labelledby="batch-heading" id="batch-preview">
-  <div class="panel-head"><h2 id="batch-heading">Decision for {{ batch|length }} selected test{{ batch|length|pluralize }}</h2><a href="{{ section_url }}">Close</a></div>
+<section class="card stack" aria-labelledby="batch-heading" id="batch-preview">
+  <div class="section-head"><h2 id="batch-heading">Decision for {{ batch|length }} selected test{{ batch|length|pluralize }}</h2><a href="{{ section_url }}">Close</a></div>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Selected results"><table>
     <thead><tr><th scope="col">Test</th><th scope="col">Proposed analyzer result</th><th scope="col">Original CARE result</th><th scope="col">Analyzer result status</th></tr></thead>
     <tbody>{% for c in batch %}<tr><th scope="row">{{ c.code }}</th><td>{{ c.proposed_value }} {{ c.source.unit }}</td><td>{% if c.original_value %}{{ c.original_value.value }} {{ c.original_value.unit.code }}{% else %}None recorded{% endif %}</td><td>{{ c.source_status }}</td></tr>{% endfor %}</tbody>

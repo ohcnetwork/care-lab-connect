@@ -1,11 +1,11 @@
 {% load console_display %}
-<section class="panel stack" aria-labelledby="case-heading" id="case-preview">
-  <div class="panel-head"><h2 id="case-heading">Decision for {{ case.code }}</h2><a href="{{ section_url }}">Close</a></div>
+<section class="card stack" aria-labelledby="case-heading" id="case-preview">
+  <div class="section-head"><h2 id="case-heading">Decision for {{ case.code }}</h2><a href="{{ section_url }}">Close</a></div>
   <p class="alert">{{ case.reason }}</p>
   {% if case.native_order or case.native_report %}
     <div class="row">{% if case.native_order %}<a href="{{ case.native_order }}" referrerpolicy="no-referrer">Open CARE order</a>{% endif %}{% if case.native_report %}<a href="{{ case.native_report }}" referrerpolicy="no-referrer">View CARE report</a>{% endif %}</div>
   {% endif %}
-  <dl>
+  <dl class="facts">
     <dt>Original CARE result</dt><dd>{% if case.original_value %}{{ case.original_value.value }} {{ case.original_value.unit.code }}{% else %}None recorded{% endif %}</dd>
     <dt>Proposed analyzer result</dt><dd>{{ case.proposed_value }} {{ case.source.unit }}</dd>
     <dt>Analyzer result status</dt><dd>{{ case.source_status }}</dd>
