@@ -5,7 +5,8 @@ on:
     branches: [main]
     paths:
       - docs/field-setup-guide.md
-      - docs/field-setup-result-path.svg
+      - docs/field-setup-*.svg
+      - docs/field-setup-*.png
       - scripts/field_guide_pdf.py
       - .github/workflows/field-guide.yml
   workflow_dispatch:

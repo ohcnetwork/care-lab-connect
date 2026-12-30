@@ -16,7 +16,7 @@ The steps are the same for every analyzer. What changes by model is in [Supporte
 
 **Where each console step is covered**
 
-The console’s **Facility setup** walks through five steps. This guide covers them in these chapters:
+In the console, **Settings** > **Add an analyzer** walks through five steps. This guide covers them in these chapters:
 
 | Console step | Chapter |
 | --- | --- |
@@ -306,18 +306,21 @@ If the analyzer’s manual says the LIS must connect to the analyzer instead, es
 
 This is the console’s first two steps, **Connect the lab PC** and **Choose the analyzer**. You need a console user with manage permission.
 
-1. Open **Facility setup** and select **Add an analyzer**.
-2. **Connect the lab PC.** 2-setup already connected it: it should show **Connected**. If it says **Not responding**, start the gateway service (admin PowerShell: `Start-Service CareLabConnect`) and reload the page.
-3. Under **Order locations**, tick the lab’s CARE locations (for example Haematology Lab) and select **Save order locations**. Lab Connect only picks up orders sent to these locations. They start as the ones given to 2-setup.
-4. **Choose the analyzer.** Fill in:
-    - **Analyzer model**: from [Supported analyzer models](#supported-analyzer-models).
-    - **Analyzer name**: what the lab calls it, for example Haematology 1.
-    - **Workflow**: **Results only**, the only workflow supported.
-    - **Listen on** and **Analyzer IP address**: from the [layout table](#point-the-analyzer-at-lab-connect).
-    - **Push destination**: leave empty. It is only for orders sent automatically, which are not supported.
-5. Select **Add analyzer**. The connection panel should show **Listening on**, then **Analyzer connected** once the analyzer connects.
+1. Open **Settings** and select **Add an analyzer**.
+2. **Connect the lab PC.** 2-setup already connected it, so this step shows a tick and the console opens on step 2. Select **1. Connect the lab PC** to check it: **Lab PC** should show **Connected**. If it shows **Not responding**, start the gateway service (admin PowerShell: `Start-Service CareLabConnect`) and reload the page.
+3. On the same step, under **Order locations**, tick the lab’s CARE locations (for example Haematology Lab) and select **Save and continue**. Lab Connect only picks up orders sent to these locations. They start as the ones given to 2-setup.
 
-If the panel shows **Refused a connection from** another address, the analyzer is sending from a different IP. Select **Use &lt;that IP>**, then reserve that IP in the router so it does not change. To change the port or IP later, use **Change port or analyzer address** on the same panel.
+    ![The Connect the lab PC step: the lab PC is connected and the order locations are ticked](field-setup-connect-lab-pc.png)
+
+4. **Choose the analyzer.** Pick the **Analyzer model** from [Supported analyzer models](#supported-analyzer-models) and select **Next**. Check it against the name on the analyzer: the model and workflow cannot be changed later. Then fill in:
+    - **Analyzer name**: what the lab calls it, for example Haematology 1.
+    - **Lab PC**: leave it as it is.
+    - **Workflow**: **Results only**, the only workflow supported.
+    - **Listen on** and **Analyzer IP address**: from the [layout table](#point-the-analyzer-at-lab-connect). **Listen on** is filled in with the model’s port; another free port is offered if an analyzer on this lab PC already uses it.
+    - **Push destination**, shown for some models: leave it empty. It is only for orders sent automatically, which are not supported.
+5. Select **Add analyzer**. The console moves on to **Check test names and units**.
+
+![The Choose the analyzer step, filled in for a direct connection](field-setup-choose-analyzer.png)
 
 ## Link the analyzer to CARE tests
 
@@ -326,13 +329,15 @@ This is the console’s **Check test names and units** step. It tells Lab Connec
 **A CARE test can be linked to only one analyzer.** One analyzer can run several CARE tests.
 
 1. Under **Find CARE tests**, search by name (for example, CBC), tick the tests this analyzer runs, then select **Next: match tests**.
-2. In **Match each test**, set **Choose analyzer specimen** if asked. It is saved for every analyzer of this model at the facility.
+2. In **Match each test**, set **Choose analyzer specimen** if asked; if the analyzer reports only one specimen, it is chosen for you. It is saved for every analyzer of this model at the facility.
 3. For each CARE result, check the **Analyzer test** and unit. Take extra care where two tests have similar names or share a unit.
 4. For a result this analyzer does not produce (calculated values, or ones from another analyzer), choose **Not from this machine (enter in CARE)**.
-5. Select **Save tests**. If **Fix these before saving** appears, fix each item listed, or ask the CARE team to fix the test in CARE, then save again.
-6. Under **Analyzer tests not matched to CARE**, tick the tests CARE never orders and select **Save ignored tests**. They are then kept in Lab Connect instead of waiting in Clinical review.
+5. Under **Analyzer tests not matched to CARE**, tick the tests CARE never orders (or **Ignore all**). They are then kept in Lab Connect instead of waiting in Clinical review for every sample.
+6. Select **Save tests**. If **Fix these before saving** appears, fix each item listed, or ask the CARE team to fix the test in CARE, then save again.
 
-If a warning says *Orders for &lt;test> go to &lt;location>; this Lab Connect watches &lt;other location>*, go back to the **Connect the lab PC** step, tick that location under **Order locations** and select **Save order locations**. Otherwise results for those orders are not picked up.
+![Matching tests. Haemoglobin is matched; white cell and platelet counts need attention because CARE expects a different unit](field-setup-match-tests.png)
+
+If a warning says *Orders for &lt;test> go to &lt;location>; this Lab Connect watches &lt;other location>*, go back to the **Connect the lab PC** step, tick that location under **Order locations** and select **Save and continue**. Otherwise results for those orders are not picked up.
 
 **Common catches**
 
@@ -348,11 +353,18 @@ The setup is done when one real result appears in CARE as a **Preliminary** repo
 
 You need a console user with review permission.
 
-1. **Get one result through.** Use the lab’s next labelled tube for a test ordered in CARE. The lab cannot run samples on demand, so do not ask for an extra one. Write down that tube’s barcode and keep the analyzer’s printout for it. If a result has already arrived, use it.
-2. The result appears on the page when the analyzer sends it; the page checks every 30 seconds. Under **Result received**, choose it.
-3. Scan or type the tube’s barcode in **Sample barcode**, then select **Check this sample**.
-4. Compare each value and unit under **Results from the test sample** with the printout. Every test should say it is matched to CARE. Then select **Continue**.
-5. In CARE, open the patient’s order for that tube and its **Preliminary** report. Every matched result should be there. If some are missing, reload the page with **Ctrl+F5** before you investigate.
+1. **Get one result through.** Use the lab’s next labelled tube for a test ordered in CARE. The analyzer must send the tube’s barcode as the sample ID, so scan or type it on the analyzer when the tube is run. The console refuses a barcode that does not match the sample ID on the result. The lab cannot run samples on demand, so do not ask for an extra one. Write down that tube’s barcode and keep the analyzer’s printout for it. If a result has already arrived, use it.
+2. The **Connection** panel shows **Ready on port &lt;port>** once the lab PC is listening. **Analyzer connected** shows only while the analyzer holds the connection; many analyzers connect just to send a result, so **Waiting for the analyzer** between results is normal. **Last message** shows when it last sent something.
+3. The result appears on the page when the analyzer sends it; the page checks every 30 seconds. Under **Result received**, choose it.
+4. Scan or type the tube’s barcode in **Sample barcode**, tick **I ran this sample on &lt;analyzer>**, then select **Check this sample**.
+5. Compare each value and unit under **Results from the test sample** with the printout. Every test should say it is matched to CARE. Then select **Continue**.
+6. In CARE, open the patient’s order for that tube and its **Preliminary** report. Every matched result should be there. If some are missing, reload the page with **Ctrl+F5** before you investigate.
+
+If the panel shows **Refused a connection from** another address, the analyzer is sending from a different IP than the one entered. If you just sent a result from this analyzer, select **Use &lt;that IP>**, then reserve that IP in the router so it does not change. To change the port or IP later, use **Change port or analyzer address** on the same panel.
+
+![The analyzer sent from a different IP than the one entered](field-setup-refused-connection.png)
+
+![Checking the test sample: the result is chosen, the tube’s barcode entered and the box ticked](field-setup-check-sample.png)
 
 **Send a test copy** checks the path into CARE again without a new sample. Choose a result Lab Connect has already received, and enter the sample ID of the **test patient** sample from the CARE team. Lab Connect posts the same values, without patient details, to that sample’s orders, and they show in CARE within a minute. This is a real post to CARE, before or after go-live, so **never enter a real patient’s sample ID**.
 
@@ -363,10 +375,15 @@ You need the approver’s own console user, with approve permission.
 1. Fill in the paper sign-off form: analyzer and site, the test sample, each result on the printout against CARE. The lab’s approver signs it.
 2. The approver signs in to the console. **Signed off by** is the signed-in user and today’s date.
 3. Under **Signed sign-off sheet (photo or PDF)**, upload a photo or PDF of the signed form.
-4. Two fields are usually filled in from the test sample: **slowest reply time (milliseconds)**, how long Lab Connect took to answer the analyzer, and **fingerprint of the signed test record**, a 64-character code that identifies the bench test. If either is empty, escalate rather than guess.
-5. Tick the box confirming the results were checked against the printout, then select **Go live**.
+4. Lab Connect fills in the bench record from the test sample. If **slowest reply time (milliseconds)** is asked for, send one more sample from the analyzer and reload the page: the lab PC measures it. If **fingerprint of the signed test record** is asked for, escalate rather than guess.
+5. If a warning lists tests with no CARE match, go back to **Check test names and units** and match or ignore them; otherwise they wait in Clinical review for every sample.
+6. Tick the box confirming the results were checked against the printout, then select **Go live**.
 
-After go-live, a routine tube needs no action in Lab Connect. The lab runs it as usual, the result goes to CARE as **Preliminary**, and a clinician releases it there.
+![The Go live step, signed in as the approver](field-setup-go-live.png)
+
+After go-live, a routine tube needs no action in Lab Connect. The lab runs it as usual, the result goes to CARE as **Preliminary**, and a clinician releases it there. **Bench overview** shows the analyzer as **Live**, when the lab PC was last seen and any problems to fix.
+
+![Bench overview after go-live](field-setup-bench-overview.png)
 
 ## Troubleshooting
 
@@ -379,7 +396,7 @@ When no result arrives, check the network connection first: it is the cause far 
 | **Waiting for the analyzer** never changes | A VPN on the lab PC, Wi-Fi between the PC and the router, the wrong LIS IP or port on the analyzer, or the port closed in the firewall | Check in this order: disconnect every VPN, including ones in other Windows accounts. Use a cable or a USB-to-LAN adapter to the same router as the analyzer. Check the analyzer against the [layout table](#point-the-analyzer-at-lab-connect). Check the port is open (see [Opening another port](#opening-another-port)). |
 | **Refused a connection from** another IP | The analyzer sends from a different address than its screen shows | Select **Use &lt;that IP>**, then reserve that IP in the router. |
 | **Port blocked** | Another program, often the vendor’s own LIS software, uses the port | Close that program, or choose a free port under **Change port or analyzer address** and set the same port on the analyzer. |
-| The lab PC shows **Not responding** | The gateway service is stopped | Admin PowerShell: `Start-Service CareLabConnect`. |
+| **Lab PC** shows **Not responding** | The gateway service is stopped | Admin PowerShell: `Start-Service CareLabConnect`. |
 
 ### Install and running
 
@@ -399,7 +416,7 @@ When no result arrives, check the network connection first: it is the cause far 
 | --- | --- | --- |
 | *An active facility definition is required: a quantity with a UCUM unit, or text with no unit* | The CARE observation definition is inactive, or of the wrong type | Ask the CARE team to set it active, with **Permitted Data Type** Quantity and a UCUM unit (or Text with no unit for a word result). |
 | **No matching analyzer test** | The unit or code differs between CARE and the analyzer | Compare the analyzer’s unit setting with the CARE unit. Ask the CARE team if the CARE test is wrong. |
-| Orders for a test go to a location this Lab Connect does not watch | That order location is not ticked | In the **Connect the lab PC** step, tick it under **Order locations** and select **Save order locations**. |
+| Orders for a test go to a location this Lab Connect does not watch | That order location is not ticked | In the **Connect the lab PC** step, tick it under **Order locations** and select **Save and continue**. |
 
 ### Results do not reach CARE
 
@@ -410,7 +427,7 @@ Held results wait in **Clinical review**. Open it, find the sample ID and select
 | CARE has no specimen with this sample ID | The tube was not collected in CARE yet, or its ID was mistyped | Check the tube’s ID and that it was collected in CARE. Lab Connect looks the tube up again for a day, so a late collection still goes through. |
 | The sample is in CARE but the Lab Connect service account can’t read it | The order’s location is not under the lab’s department | Ask the CARE team to add the lab’s department to the patient’s encounter, or to put the order’s location under the lab’s department. |
 | The sample ID is on more than one specimen or patient visit | The same sample ID was used twice in CARE | Give each tube its own sample ID in CARE. |
-| Clinical review fills with tests CARE never orders | The analyzer sends extra tests, for example calculated values | In **Check test names and units**, tick them under **Analyzer tests not matched to CARE**, then select **Save ignored tests**. |
+| Clinical review fills with tests CARE never orders | The analyzer sends extra tests, for example calculated values | In **Check test names and units**, tick them under **Analyzer tests not matched to CARE**, then select **Save tests**. |
 | Only some results appear in CARE | The page was not reloaded, or a test is not matched | Reload with **Ctrl+F5**. Then check the test in **Check test names and units**. |
 
 ### Useful commands
@@ -456,7 +473,7 @@ Engineering sends each update as a package with its own `UPDATE.md`. Follow it, 
 
 **After updating to 0.6.0**
 
-Open **Facility setup**. In the **Connect the lab PC** step, confirm the lab’s **Order locations**. In **Check test names and units**, ignore unused analyzer tests.
+Open **Settings** and the analyzer. In the **Connect the lab PC** step, confirm the lab’s **Order locations**. In **Check test names and units**, ignore unused analyzer tests.
 
 ### Escalate to engineering
 
