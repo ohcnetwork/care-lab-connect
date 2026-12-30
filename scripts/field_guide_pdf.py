@@ -35,8 +35,8 @@ h3 {{ font-size: 13pt; margin: 7mm 0 2mm; }}
 h4 {{ font-size: 10.5pt; margin: 5mm 0 2mm; }}
 h3, h4 {{ page-break-after: avoid; }}
 p {{ margin: 0 0 2.5mm; }}
-ul, ol {{ margin: 0 0 3mm; padding-left: 6mm; page-break-inside: avoid; }}
-li {{ margin-bottom: 1.2mm; }} li p {{ margin: 0; }}
+ul, ol {{ margin: 0 0 3mm; padding-left: 6mm; }}
+li {{ margin-bottom: 1.2mm; page-break-inside: avoid; }} li p {{ margin: 0; }}
 li.check {{ list-style: none; margin-left: -5mm; padding-left: 4mm; text-indent: -4mm; }}
 li.check ul {{ text-indent: 0; margin: 1mm 0 0; }} li.check li {{ margin-bottom: .4mm; }}
 code {{ font: 8.6pt Menlo, Consolas, monospace; background: #f1f4f8; padding: 0 .5mm; }}
