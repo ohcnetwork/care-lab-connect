@@ -349,8 +349,8 @@ This is the console’s **Check test names and units** step. It tells Lab Connec
 1. Under **Find CARE tests**, search by name (for example, CBC), tick the tests this analyzer runs, then select **Next: match tests**.
 2. In **Match each test**, set **Choose analyzer specimen** if asked; if the analyzer reports only one specimen, it is chosen for you. It is saved for every analyzer of this model at the facility.
 3. For each CARE result, check the **Analyzer test** and unit. Take extra care where two tests have similar names or share a unit.
-4. For a result this analyzer does not produce (calculated values, or ones from another analyzer), choose **Not from this machine (enter in CARE)**.
-5. Under **Analyzer tests not matched to CARE**, tick the tests CARE never orders (or **Ignore all**). They are then kept in Lab Connect instead of waiting in Clinical review for every sample.
+4. For a result this analyzer does not produce (calculated values, or ones from another analyzer), choose **Not from this machine**. Staff then enter that result in CARE by hand.
+5. Under **Analyzer tests not matched to CARE**, tick **Ignore** next to each test CARE never orders. **Ignore all N below** ticks every test the analyzer sent in the last 14 days; tests it has not sent yet are under **Not sent so far**. They are then kept in Lab Connect instead of waiting in Clinical review for every sample.
 6. Select **Save tests**. If **Fix these before saving** appears, fix each item listed, or ask the CARE team to fix the test in CARE, then save again.
 
 ![Matching tests. Haemoglobin is matched; white cell and platelet counts need attention because CARE expects a different unit](field-setup-match-tests.png)
@@ -393,7 +393,7 @@ You need the approver’s own console user, with approve permission.
 1. Fill in the paper sign-off form: analyzer and site, the test sample, each result on the printout against CARE. The lab’s approver signs it.
 2. The approver signs in to the console. **Signed off by** is the signed-in user and today’s date.
 3. Under **Signed sign-off sheet (photo or PDF)**, upload a photo or PDF of the signed form.
-4. Lab Connect fills in the bench record from the test sample. If **slowest reply time (milliseconds)** is asked for, send one more sample from the analyzer and reload the page: the lab PC measures it. If **fingerprint of the signed test record** is asked for, escalate rather than guess.
+4. Lab Connect fills in the bench record from the test sample. If **slowest reply time (milliseconds)** is asked for, the lab PC measures it from the analyzer’s next result: wait for the lab’s next ordered tube on this analyzer, then reload the page. Do not ask the lab to run an extra sample. If the hint says to copy it from the sign-off sheet and it is not there, escalate. If **fingerprint of the signed test record** is asked for, escalate rather than guess.
 5. If a warning lists tests with no CARE match, go back to **Check test names and units** and match or ignore them; otherwise they wait in Clinical review for every sample.
 6. Tick the box confirming the results were checked against the printout, then select **Go live**.
 
