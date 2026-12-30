@@ -152,7 +152,7 @@ def collected(tube):
     )
 
 
-SHARED_VISITS = "This sample ID is on more than one patient visit in CARE. Give each patient's tube its own sample ID in CARE, then resolve this issue."
+SHARED_VISITS = "This sample ID is on more than one patient visit in CARE. Check the name on the tube. In CARE, keep the ID for that patient only and give the others a new ID. Next, mark the problem as done on the Bench overview, then press Retry."
 
 
 class SharedSampleId(CareUnavailable):
@@ -229,7 +229,7 @@ def shared_tubes(device, care, accession, hints=()):
     return [p for sibling in siblings for p in tubes(sibling)]
 
 
-ALIAS_STALE = "This barcode alias no longer matches its CARE specimen. Check the alias in Clinical review."
+ALIAS_STALE = "This barcode alias no longer matches its CARE specimen. Find the tube in Worklist to check it."
 
 
 def lookup(device, scanned):
@@ -363,10 +363,18 @@ def approvals(device, panel, definition, tube):
     }
 
 
-def warn(device, code, order, detail):
-    Issue.objects.get_or_create(
-        device=device, code=code, detail=f"{detail} Order {order['id']}.", open=True
-    )
+def warn(device, code, order, tube, detail):
+    name = f"Order {order['id']}."
+    # One open problem per cause and order, whatever words it was raised with.
+    if not Issue.objects.filter(
+        device=device, code=code, open=True, detail__endswith=name
+    ).exists():
+        Issue.objects.create(
+            device=device,
+            code=code,
+            detail=f"Sample {tube['accession_identifier']}: {detail} {name}",
+            open=True,
+        )
 
 
 def _routed(device, order, tube, panel, definition, peers):
@@ -401,7 +409,8 @@ def _routed(device, order, tube, panel, definition, peers):
             device,
             "prior_bench_attempt",
             order,
-            "Check previous instrument delivery before rerouting.",
+            tube,
+            "Another analyzer may already have run it. Check there, then choose the analyzer in Worklist.",
         )
         return False
     route = BenchRoute.objects.filter(
@@ -434,7 +443,8 @@ def _routed(device, order, tube, panel, definition, peers):
             device,
             "choose_route",
             order,
-            "Choose the ordered assay, tube and bench explicitly.",
+            tube,
+            "More than one analyzer or tube can be used. Find the tube in Worklist and choose the analyzer.",
         )
         return False
     return True
@@ -536,7 +546,8 @@ def _assays(device, owner, order, tube, panel, selection):
             device,
             "specimen_requirement",
             order,
-            "Verify the selected activity's required specimen and collected tube.",
+            tube,
+            "The collected specimen is not the type this test needs. Check the order's specimen in CARE.",
         )
         return []
     manual = set()
@@ -583,7 +594,8 @@ def _assays(device, owner, order, tube, panel, selection):
                 device,
                 "inactive_definition",
                 order,
-                "Check the active facility observation definition.",
+                tube,
+                "A result of this test is switched off in CARE. Ask a CARE administrator to check it.",
             )
             continue
         if definition["id"] in manual or definition["id"] in entered:
@@ -594,7 +606,8 @@ def _assays(device, owner, order, tube, panel, selection):
                 device,
                 "missing_mapping",
                 order,
-                "Check order and result assay approvals.",
+                tube,
+                "An ordered test is not matched to this analyzer. Match it in Settings: open the analyzer, step 3.",
             )
         elif _routed(device, order, tube, panel, definition, peers):
             approval.update(
@@ -682,7 +695,8 @@ def _project(device, owner, tube):
                 device,
                 "overlapping_panel",
                 order,
-                "Choose separate runs for overlapping orders on this tube.",
+                tube,
+                "Two orders ask for the same test on this tube. Cancel one of them in CARE.",
             )
             assays = [a for a in assays if duplicate_codes[a["code"]] == 1]
         old = Assignment.objects.filter(
@@ -917,7 +931,7 @@ def _read_order(device, order_id):
                 type(error).__name__,
                 exc_info=not isinstance(error, CareUnavailable),
             )
-        detail = f"{prefix}: {cause(error)} The worker will retry."[:500]
+        detail = f"{prefix}: {cause(error)} Lab Connect will try again by itself."[:500]
         if not problem.update(detail=detail):
             Issue.objects.create(
                 device=device, code="order_sync_failed", detail=detail, open=True

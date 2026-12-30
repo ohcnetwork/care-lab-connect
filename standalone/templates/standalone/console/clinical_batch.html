@@ -2,21 +2,21 @@
 <section class="card stack" aria-labelledby="batch-heading" id="batch-preview">
   <div class="section-head"><h2 id="batch-heading">Decision for {{ batch|length }} selected test{{ batch|length|pluralize }}</h2><a href="{{ section_url }}">Close</a></div>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Selected results"><table>
-    <thead><tr><th scope="col">Test</th><th scope="col">Proposed analyzer result</th><th scope="col">Original CARE result</th><th scope="col">Analyzer result status</th></tr></thead>
-    <tbody>{% for c in batch %}<tr><th scope="row">{{ c.code }}</th><td>{{ c.proposed_value }} {{ c.source.unit }}</td><td>{% if c.original_value %}{{ c.original_value.value }} {{ c.original_value.unit.code }}{% else %}None recorded{% endif %}</td><td>{{ c.source_status }}</td></tr>{% endfor %}</tbody>
+    <thead><tr><th scope="col">Test</th><th scope="col">Proposed analyzer result</th><th scope="col">Original CARE result</th><th scope="col">Why it is on hold</th></tr></thead>
+    <tbody>{% for c in batch %}<tr><th scope="row">{{ c.code }}</th><td>{{ c.proposed_value }} {{ c.source.unit }}</td><td>{% if c.original_value %}{{ c.original_value.value }} {{ c.original_value.unit.code }}{% else %}None recorded{% endif %}</td><td>{{ c.reason }}</td></tr>{% endfor %}</tbody>
   </table></div>
   <form class="stack" method="post" action="{{ section_url }}">{% csrf_token %}
     <input type="hidden" name="action" value="batch-decision">
     {% for c in batch %}<input type="hidden" name="analyte_id" value="{{ c.id }}"><input type="hidden" name="preview" value="{{ c.preview }}">{% endfor %}
+    <p class="alert warning">A decision is final, and neither choice sends these results to CARE. To send one, press Cancel, then Preview result on that test. Tests you did not select stay on hold.</p>
     <label class="field">Review decision
       <select name="decision" required>
         <option value="">Choose decision</option>
-        <option value="dismiss">Dismiss (do not post to CARE)</option>
-        <option value="document_amendment">Document the laboratory amendment</option>
+        <option value="dismiss">Dismiss: not needed, or already entered in CARE by hand</option>
+        <option value="document_amendment">Record only: the CARE report was corrected by hand</option>
       </select>
     </label>
     <label class="field">Review note <textarea name="note" required minlength="5" maxlength="1000" rows="3"></textarea></label>
-    <p class="help">To post a result to CARE, preview it and reprocess it on its own. Unselected tests stay held.</p>
     <div class="row"><button type="submit" class="btn">Record decision for {{ batch|length }} test{{ batch|length|pluralize }}</button><a class="btn btn-secondary" href="{{ section_url }}">Cancel</a></div>
   </form>
 </section>

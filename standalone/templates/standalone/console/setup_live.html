@@ -6,7 +6,7 @@
 {% elif machine.paused %}
   <p>While paused, results from {{ machine.name }} are kept here and not sent to CARE. They are sent when it is resumed.</p>
 {% elif machine.status != "draft" %}
-  <p class="alert success" role="status">{{ machine.name }} is live. Its results go to CARE automatically.</p>
+  <p class="alert success" role="status">{{ machine.name }} is live. Its results go to CARE automatically. If some are missing, look at Problems to fix on the <a href="{{ console_path }}">Bench overview</a>.</p>
 {% elif not machine.commissioning.connection_ok %}
   <p>Check a test sample before going live.</p><div><a class="btn btn-secondary" href="{{ console_path }}?tab=settings&amp;machine={{ machine.id }}&amp;step=4">Send a test sample</a></div>
 {% elif not permissions.approve %}<p class="muted">Going live requires an operator with approval permission.</p>

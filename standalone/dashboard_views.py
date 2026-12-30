@@ -1,6 +1,7 @@
 """The dashboard the console and API clients read on every page."""
 
 from django.conf import settings
+from django.db.models import Exists, OuterRef
 from rest_framework.response import Response
 
 from . import activity_config, clinical
@@ -122,17 +123,20 @@ def receipt_rows(receipts):
         .filter(status="commissioning")
         .exclude(pk__in=[r.pk for r in recent])
     )
-    samples = dict(
-        SourceAnalyte.objects.filter(receipt__in=recent).values_list(
-            "receipt_id", "run__accession"
-        )
-    )
+    samples, sent = {}, set()
+    for receipt, accession, disposition in SourceAnalyte.objects.filter(
+        receipt__in=recent
+    ).values_list("receipt_id", "run__accession", "disposition"):
+        samples[receipt] = accession
+        if disposition in {"posted", "duplicate"}:
+            sent.add(receipt)
     for r in recent:
         rec = {
             "id": r.id,
             "accession": samples.get(r.id),
             "device_id": r.device_id,
             "status": r.status,
+            "in_care": r.id in sent,
             "received_at": r.received_at,
         }
         if r.status == "commissioning":
@@ -195,6 +199,11 @@ def dashboard(request, facility):
             "receipts": receipt_rows(receipts),
             "exceptions": list(
                 Issue.objects.filter(device__in=devices)
+                .annotate(
+                    readable=Exists(
+                        SourceAnalyte.objects.filter(receipt=OuterRef("receipt"))
+                    )
+                )
                 .order_by("-open", "-created_at")
                 .values(
                     "id",
@@ -204,6 +213,8 @@ def dashboard(request, facility):
                     "open",
                     "assignment_id",
                     "receipt_id",
+                    "created_at",
+                    "readable",
                 )[:100]
             ),
             "clinical_links": clinical.dashboard_clinical_links(facility),

@@ -273,7 +273,10 @@ def edit_connection(request, facility, pk):
         raise services.Conflict(PORT_TAKEN)
     before = device.connection
     device.connection = connection
-    device.save(update_fields=["connection"])
+    # What the lab PC last reported was about the old address.
+    for stale in ("last_error", "refused_peer", "listening", "connected"):
+        device.telemetry.pop(stale, None)
+    device.save(update_fields=["connection", "telemetry"])
     audit_device(
         request,
         device,

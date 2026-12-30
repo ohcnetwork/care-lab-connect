@@ -345,7 +345,14 @@ class WorkerRoutingTests(RoutingCase):
         tube["specimen_type"]["system"] = "urn:unrelated:specimen"
         clinical.sync_device(self.device, accession=tube["accession_identifier"])
         self.assertFalse(Assignment.objects.exists())
-        self.assertTrue(Issue.objects.filter(code="specimen_requirement").exists())
+        # Raised twice in earlier words, the problem neither repeats nor stops the sync.
+        Issue.objects.update(detail=f"Earlier words. Order {order['id']}.")
+        raised = Issue.objects.get(code="specimen_requirement")
+        raised.pk = None
+        raised._state.adding = True
+        raised.save()
+        clinical.sync_device(self.device, accession=tube["accession_identifier"])
+        self.assertEqual(Issue.objects.filter(code="specimen_requirement").count(), 2)
         tube["specimen_type"]["system"] = "urn:lab:specimen"
         # Test matches alone do not route: work queued under them is withdrawn.
         peer = self.machine("Upgraded", revision=0)
@@ -653,7 +660,9 @@ class WorkerTrafficTests(RoutingCase):
         self.assertEqual(self.care.label.call_count, 4)
         issue = Issue.objects.get(device=self.device, code="work_sync_failed")
         self.assertTrue(issue.open)
-        self.assertIn("refused the lookup (403)", issue.detail)
+        self.assertIn(
+            "CARE did not let Lab Connect open this patient's encounter", issue.detail
+        )
         self.assertFalse(Issue.objects.filter(code="order_sync_failed").exists())
         self.care.label.side_effect = lambda label: ("found", self.care.tube(label))
         self.passes(120)

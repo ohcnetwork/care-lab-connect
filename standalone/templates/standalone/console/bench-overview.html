@@ -11,8 +11,9 @@
       <tbody>{% for issue in open_issues %}<tr>
         <th scope="row">{{ issue.instrument }}</th>
         <td data-label="Problem"><div><strong>{{ issue.problem }}</strong>{% if issue.detail %}<small>{{ issue.detail }}</small>{% endif %}</div></td>
-        <td data-label="What to do">{% if issue.url %}<a class="btn-link" href="{{ issue.url }}">{{ issue.next }}<span class="sr-only"> for {{ issue.instrument }}</span></a>
-          {% elif permissions.review %}<a class="btn-link" href="{% if issue.code == 'clinical_review' %}?tab=clinical-review{% else %}?tab=worklist&amp;issue={{ issue.id|urlencode }}#issue-resolution{% endif %}">Review<span class="sr-only">: {{ issue.problem }} on {{ issue.instrument }}</span></a>{% else %}Needs a reviewer{% endif %}</td>
+        <td data-label="What to do"><div class="row">{% if issue.url %}<a class="btn-link" href="{{ issue.url }}">{{ issue.next }}<span class="sr-only"> for {{ issue.instrument }}</span></a>
+          {% elif not issue.done %}{{ issue.next|default:"Clears by itself" }}{% endif %}
+          {% if issue.done and permissions.review %}<a class="btn-link" href="?tab=worklist&amp;issue={{ issue.id|urlencode }}#issue-resolution">Mark as done<span class="sr-only">: {{ issue.problem }} on {{ issue.instrument }}</span></a>{% elif issue.done %}Needs a reviewer{% endif %}</div></td>
       </tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="empty">No open problems.</p>{% endif %}
   </section>
@@ -33,7 +34,7 @@
     <h2 id="receipts-heading">Recent messages from analyzers</h2>
     {% if recent_receipts %}<div class="table-wrap"><table aria-labelledby="receipts-heading">
       <thead><tr><th scope="col">Analyzer</th><th scope="col">Sample ID</th><th scope="col">Received</th><th scope="col">Status</th></tr></thead>
-      <tbody>{% for r in recent_receipts %}<tr><th scope="row">{{ r.instrument }}</th><td>{{ r.accession|default:"—" }}</td><td>{{ r.received_at|display_time }}</td><td><span class="badge {{ r.status|status_tone }}">{{ r.status|status_label }}</span></td></tr>{% endfor %}</tbody>
+      <tbody>{% for r in recent_receipts %}<tr><th scope="row">{{ r.instrument }}</th><td>{% if r.status == "review" and r.accession and permissions.review %}<a href="?tab=clinical-review&amp;q={{ r.accession|urlencode }}">{{ r.accession }}</a>{% else %}{{ r.accession|default:"—" }}{% endif %}</td><td>{{ r.received_at|display_time }}</td><td><span class="badge {% if r.status == "processed" and r.in_care %}success{% else %}{{ r.status|status_tone }}{% endif %}">{% if r.status == "processed" %}{{ r.in_care|yesno:"Sent to CARE,No ordered tests" }}{% elif r.status == "review" and not r.accession %}Could not be read{% else %}{{ r.status|status_label }}{% endif %}</span></td></tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="empty">No messages received from analyzers yet.</p>{% endif %}
   </section>
 </div>

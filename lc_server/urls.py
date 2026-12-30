@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.http import JsonResponse
 from django.urls import include, path
 from django.views.decorators.http import require_safe
@@ -33,7 +33,9 @@ def status(request):
         {
             "worker_running": worker_running(),
             "care_reachable": not Issue.objects.filter(
-                code="work_sync_failed",
+                # A waiting result counts when CARE, not Lab Connect, is the cause.
+                Q(code="work_sync_failed")
+                | Q(code="worker_retry", detail__contains="CARE"),
                 open=True,
                 device__gateway__tenant=settings.LABCONNECT_TENANT,
                 device__gateway__facility_id=facility,

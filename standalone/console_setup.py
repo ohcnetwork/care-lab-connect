@@ -413,6 +413,7 @@ def _analyzer_page(dashboard, api, params, catalog=True, step=None):
         matched = bool(machine["activities"])
         tested = machine["commissioning"].get("complete", False)
         done[2:] = [matched, tested or live, live and matched]
+    lab_pc = str(machine["gateway_id"]) if machine else ""
     listen = machine["connection"].get("listen", "") if machine else ""
     context = {
         **_screen(api, machine["name"] if machine else "Add an analyzer"),
@@ -431,6 +432,7 @@ def _analyzer_page(dashboard, api, params, catalog=True, step=None):
         "lis_host": listen.rpartition(":")[0],
         "lis_port": listen.rpartition(":")[2],
         "available_gateways": gateways,
+        "lab_pc_online": any(g["online"] and str(g["id"]) == lab_pc for g in gateways),
         "connect_url": api.url(connect=1),
         "next_url": api.url(**where, step=step + 1) if step < len(STEPS) else "",
     }
@@ -668,7 +670,8 @@ def _facility_action(request, dashboard, api):
         api.post("lc-connection", pk=machine["id"], data={"connection": connection})
         back = post.get("step", "")
         return api.redirect(
-            "Connection saved. The lab PC picks it up within a minute.",
+            "Connection saved. The lab PC picks it up within a minute. Results sent "
+            "before that did not arrive: send them again from the analyzer.",
             machine=machine["id"],
             **({"step": back} if back in {"2", "4"} else {}),
         )

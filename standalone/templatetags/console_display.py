@@ -42,7 +42,32 @@ LABELS = {
     "decimal": "Number",
     "integer": "Whole number",
     "string": "Text",
+    # A message from an analyzer.
+    "review": "On hold",
+    "withheld": "Closed, not sent",
+    # Problems on the bench overview.
+    "clinical_review": "Results on hold",
+    "unreadable": "Result could not be read",
     "commissioning_parse": "Test result could not be read",
+    "worker_retry": "Results are waiting to go to CARE",
+    "work_sync_failed": "Orders are not coming from CARE",
+    "order_sync_failed": "One order could not be read from CARE",
+    "activity_changed": "A test was changed in CARE",
+    "shared_sample_id": "Sample ID is on more than one patient visit",
+    "auto_numbered_ids": "Sample IDs are not from CARE",
+    "partial_run": "Some tests of a sample are missing",
+    "critical_source_flag": "Critical result",
+    "missing_mapping": "Ordered test is not matched",
+    "inactive_definition": "Test is switched off in CARE",
+    "specimen_requirement": "Wrong specimen for this test",
+    "choose_route": "Choose which analyzer runs a sample",
+    "overlapping_panel": "Same test ordered twice on a sample",
+    "prior_bench_attempt": "A sample may have been run already",
+    "amended_after_presentation": "Order changed after it was sent",
+    "amended_rerun": "Order changed after it was sent",
+    "unknown_delivery": "Not sure the analyzer got an order",
+    "instrument_unknown": "Not sure the analyzer got an order",
+    "instrument_rejected": "Analyzer refused an order",
 }
 
 # An analyzer's own state; elsewhere the same keys describe messages and matches.
@@ -87,7 +112,6 @@ def status_tone(value):
         "needs_activity",
         "commissioning",
         "review",
-        "withheld",
     }:
         return "warning"
     if value in {"rejected", "revoked"}:

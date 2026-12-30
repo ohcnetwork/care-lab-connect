@@ -1,8 +1,9 @@
 {% load console_display %}
 <section class="card stack" aria-labelledby="issue-heading" id="issue-resolution">
-  <div class="section-head"><h2 id="issue-heading">Resolve issue</h2><span class="badge warning">{{ issue.code|status_label }}</span></div>
+  <div class="section-head"><h2 id="issue-heading">Mark this problem as done</h2><span class="badge warning">{{ issue.code|status_label }}</span></div>
   <p><strong>{{ issue_instrument }}</strong></p>
   <p>{{ issue.detail }}</p>
+  <p class="muted">Do this only after the problem is fixed. It takes the problem off the list and changes nothing else.</p>
   <form method="post" action="{{ section_url }}#issue-resolution" class="stack">{% csrf_token %}
     <input type="hidden" name="action" value="resolve"><input type="hidden" name="issue_id" value="{{ issue.id }}">
     {% if uncertain_issue %}
@@ -14,7 +15,7 @@
         </select>
       </label>
     {% else %}<input type="hidden" name="disposition" value="reviewed">{% endif %}
-    <label class="field">Resolution note <textarea name="reason" minlength="3" maxlength="500" required rows="3"></textarea></label>
-    <div class="row"><button type="submit" class="btn">Record resolution</button><a href="{{ section_url }}" class="btn btn-secondary">Cancel</a></div>
+    <label class="field">What did you do about it? <textarea name="reason" minlength="3" maxlength="500" required rows="3"></textarea></label>
+    <div class="row"><button type="submit" class="btn">Mark as done</button><a href="{{ section_url }}" class="btn btn-secondary">Cancel</a></div>
   </form>
 </section>

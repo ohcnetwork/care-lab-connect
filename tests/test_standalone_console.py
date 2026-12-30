@@ -241,6 +241,21 @@ class ConsoleFormTests(TestCase):
             old = self.client.get(self.base + "?tab=" + tab)
             self.assertEqual(old["Location"], self.base + "?tab=" + moved)
 
+    def test_a_failed_page_is_logged_without_the_error_text(self):
+        self.login()
+        self.client.raise_request_exception = False
+        with (
+            patch(
+                "standalone.console_overview.page_context",
+                side_effect=RuntimeError("Patient Asha"),
+            ),
+            self.assertLogs("standalone.apps", "ERROR") as logged,
+        ):
+            page = self.client.get(f"/facilities/{FACILITY}")
+        self.assertContains(page, "Something went wrong", status_code=500)
+        self.assertIn("RuntimeError at", logged.output[0])
+        self.assertNotIn("Asha", logged.output[0])
+
     def test_overview_names_connection_faults_and_links_to_the_fix(self):
         self.login()
         gateway = Gateway.objects.create(
@@ -257,7 +272,11 @@ class ConsoleFormTests(TestCase):
             mode="results",
             capabilities=["results"],
             status="bench_verified",
-            connection={"listen": "0.0.0.0:2575", "peer_ip": "192.0.2.1"},
+            connection={
+                "transport": "mllp",
+                "listen": "0.0.0.0:2575",
+                "peer_ip": "192.0.2.1",
+            },
         )
         fix = f"?tab=settings&amp;machine={device.pk}&amp;step=2"
         blocked = {"last_error": "port_in_use"}
@@ -275,6 +294,25 @@ class ConsoleFormTests(TestCase):
             self.assertNotContains(page, hidden)
         Device.objects.filter(pk=device.pk).update(telemetry=blocked)
         self.assertContains(self.client.get(self.base), fix)
+        # A new address clears the fault the lab PC reported about the old one.
+        self.post(
+            self.setup_url,
+            {
+                "action": "edit-connection",
+                "machine": device.pk,
+                "listen": "0.0.0.0:2580",
+                "peer_ip": "192.0.2.1",
+            },
+        )
+        page = self.client.get(self.base)
+        self.assertNotContains(page, "Port blocked")
+        self.assertNotContains(page, "Paused with results waiting")
+        Device.objects.filter(pk=device.pk).update(
+            telemetry={"queue_depth": 2}, paused=True
+        )
+        self.assertContains(
+            self.client.get(self.base), "Paused with results waiting", count=1
+        )
         Gateway.objects.filter(pk=gateway.pk).update(
             last_seen=timezone.now() - timedelta(hours=1)
         )

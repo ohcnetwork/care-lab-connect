@@ -23,13 +23,13 @@ LOGIN_RETRY = 60
 _UUID = re.compile(r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
 # Why a sample ID did not resolve to one specimen on a readable order in this facility.
 LOOKUP = {
-    "absent": "CARE has no specimen with this sample ID yet (will retry). If it stays held, check the ID on the tube and that the sample was collected in CARE.",
-    "short": "CARE needs sample IDs of at least 5 characters. Check the sample ID the analyzer sent.",
-    "multiple": "Several CARE specimens share this sample ID, and none is on an order Lab Connect can see. Give each tube its own sample ID in CARE.",
-    "refused": "CARE refused the lookup (403). Check the Lab Connect service account's role on the department of the patient's encounter, or add the lab's organisation to the encounter.",
-    "other_facility": "This sample ID belongs to a specimen at another CARE facility.",
-    "order_unreadable": "CARE found the specimen but Lab Connect can't read its order. Check the order still exists and the service account can read it.",
-    "mismatch": "CARE's specimen for this sample ID is not on its order exactly once. Check the specimen and order in CARE.",
+    "absent": "CARE has no specimen with this sample ID yet. Lab Connect looks again for 24 hours. Check the ID on the tube, and that the sample was collected in CARE. If the ID on the analyzer is wrong, correct it there and send the result again.",
+    "short": "CARE needs sample IDs of at least 5 characters. Check the ID on the tube, correct it on the analyzer, send the result again and dismiss this one.",
+    "multiple": "Several CARE specimens share this sample ID. Check the name on the tube that was run. In CARE, keep the ID on that patient's specimen and give the others a new ID. Then press Retry this sample now.",
+    "refused": "CARE did not let Lab Connect open this patient's encounter. In CARE, add the lab's department to the encounter, then press Retry this sample now. If every sample says this, a CARE administrator must check the service account's role.",
+    "other_facility": "This sample ID belongs to a specimen at another CARE facility. Check the ID on the tube. If the ID on the analyzer is wrong, correct it there, send the result again and dismiss this one.",
+    "order_unreadable": "CARE has this specimen, but Lab Connect can't open its order. In CARE, check that the order still exists and the lab's department is on the encounter. Then press Retry this sample now.",
+    "mismatch": "In CARE, this specimen is missing from its order or is on it twice. Correct the order's specimens in CARE, then press Retry this sample now.",
     "blocked": "The sample ID is empty or too long, or CARE returned a different specimen. Check the sample ID the analyzer sent.",
 }
 # Statuses that do not prove the sample is absent, so earlier work is kept.
@@ -55,14 +55,14 @@ def _token_rejected(response):
 
 def cause(error):
     """An operator-readable cause for a failure, without patient data."""
-    return (
-        str(error.detail) if isinstance(error, APIException) else type(error).__name__
-    )
+    if isinstance(error, APIException):
+        return str(error.detail)
+    return f"Something went wrong inside Lab Connect. Call support and read them this: {type(error).__name__}."
 
 
 class CareUnavailable(APIException):
     status_code = 503
-    default_detail = "CARE could not confirm the current clinical state. Check the connection and service account."
+    default_detail = "CARE did not answer. Check that this PC has internet and that CARE opens in a browser."
 
 
 class CareRefused(CareUnavailable):
