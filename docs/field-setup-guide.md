@@ -16,7 +16,7 @@ The steps are the same for every analyzer. What changes by model is in [Supporte
 
 **Where each console step is covered**
 
-The console’s **Facility setup** walks through five steps. This guide covers them in these chapters:
+In the console, **Settings** > **Add an analyzer** walks through five steps. This guide covers them in these chapters:
 
 | Console step | Chapter |
 | --- | --- |
@@ -178,18 +178,19 @@ The kit also contains `LAB-PC-SETUP.md`, written around one analyzer model. Wher
 
 ### Collect before the visit
 
-2-setup asks for these. Have them written down.
+2-setup asks for these, in this order. Have them written down. Nothing shows while you type a password.
 
 | 2-setup asks | What to enter |
 | --- | --- |
-| Public Lab Connect URL | Exactly `https://localhost` |
-| CARE API origin | The address of CARE, `https://` and the host only, with no path. For example `https://care.example.org` |
-| CARE staff website | The address staff open CARE at. Usually the same as the CARE API origin, for example `https://care.example.org` |
+| CARE API address | The address of CARE, `https://` and the host only, with nothing after it, not even `/api`. For example `https://care.example.org` |
+| CARE website address | The address staff open CARE at. Usually the same as the CARE API address |
 | CARE service account username and password | From the service account above |
-| Facility, then order locations | Chosen from numbered lists: the facility, then the lab’s location(s) |
-| Console username to create | Press Enter for `supervisor`, or a name the lab chooses. You set its password next. |
-| Gateway name | Press Enter for `Lab PC` |
-| Port the analyzer connects to | The model’s port from [Supported analyzer models](#supported-analyzer-models), or the port the middleware sends to |
+| Select facility by number, then Select order locations by number | The facility, then the lab’s location(s), separated by commas. A list with only one entry is chosen for you. |
+| Console username to create | Press Enter for `supervisor`, or a name the lab chooses. Then its password: at least 8 characters, not only numbers, and not like the username. |
+| Gateway name | Press Enter for `Lab PC`. It then asks for the console user’s password again. |
+| Port the analyzer connects to | Press Enter for `2575`, or enter the model’s port from [Supported analyzer models](#supported-analyzer-models), or the port the middleware sends to |
+
+2-setup also saves the PC’s Windows time zone so the console shows local times. Set the Windows time zone before you run it.
 
 ### What to bring
 
@@ -205,11 +206,25 @@ Two scripts in the kit do the work: **1-prepare** installs the tools and **2-set
 2. **Turn off every VPN** on this PC (Cloudflare WARP, office VPNs), including any started from other Windows accounts, and keep them off. A VPN silently drops the analyzer’s connection.
 3. **Keep the PC awake.** Settings > System > Power: set sleep to Never and turn off hibernate. In Windows Update, set active hours to cover lab hours so it does not restart during a run.
 4. Copy the setup ZIP from the USB stick to the Desktop. Right-click it and choose **Extract All**. Open the `LabConnectSetup` folder inside the extracted folder: the one with **1-prepare** and **2-setup**.
-5. Double-click **1-prepare** and accept the admin prompt. It checks that virtualization is on, then installs WSL, Docker Desktop, Caddy and Python. The Docker download is several hundred MB with no progress bar.
-6. **When Docker’s installer shows Close and restart, do not select it.** Close that window with the **X** instead. 1-prepare still has Caddy and Python to install, and asks to restart at the end.
-7. After the restart, sign in and open **Docker Desktop** once. Select **Skip** on its sign-in screen, and accept its terms if shown. Wait until it stops saying “Starting the Docker Engine”.
-8. Double-click **2-setup** and answer the prompts from [Collect before the visit](#collect-before-the-visit). It checks the service account’s permissions, sets up the console user, installs the gateway service and opens the analyzer’s port in the Windows firewall.
-9. The console opens at `https://localhost`. Sign in to check it works. A coloured status icon also appears by the clock (see [Status icon](#status-icon)).
+
+    ![The extracted LabConnectSetup folder](field-setup-kit-folder.png)
+
+5. Double-click **1-prepare** and accept the admin prompt. It checks that virtualization is on, then installs WSL, Docker Desktop, Caddy and Python. The Docker download is several hundred MB with no progress bar; Docker’s installer window opens when it finishes. Keep **Use WSL 2** ticked.
+6. **When Docker’s installer shows Close and restart, do not select it.** Close that window with the **X** instead. 1-prepare still has Caddy and Python to install.
+
+    ![Docker’s installer: close it with the X, not Close and restart](field-setup-docker-close.png)
+
+7. 1-prepare ends with **Done** and asks **Restart now? (y/n)**. Type `y` and press Enter.
+
+    ![1-prepare finished, run again on a PC that already had the tools](field-setup-prepare-done.png)
+
+8. After the restart, sign in and open **Docker Desktop** once. Select **Skip** on its sign-in screen, and accept its terms if shown. Wait until it stops saying “Starting the Docker Engine”.
+
+    ![Docker Desktop’s first screen: select Skip](field-setup-docker-skip.png)
+
+9. Double-click **2-setup** and answer the prompts from [Collect before the visit](#collect-before-the-visit). It checks the service account’s permissions, sets up the console user, installs the gateway service, the status icon, the daily backup and the `lc` support command, and opens the analyzer’s port in the Windows firewall.
+10. 2-setup ends with **SETUP COMPLETE** and opens the console at `https://localhost`. Sign in to check it works. A status icon also appears by the clock (see [Status icon](#status-icon)). If it ends with **FAILED** instead, fix what it names and run it again.
+11. In a new admin PowerShell, run `lc status`. It should show the gateway service Running and the containers up (see [Support commands](#support-commands)).
 
 ### If double-clicking does nothing
 
@@ -220,7 +235,7 @@ Get-ChildItem -Recurse | Unblock-File
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\prepare.ps1
 ```
 
-Restart when it asks, do step 7 of the install steps, then run 2-setup the same way:
+Restart when it asks, do step 8 of the install steps, then run 2-setup the same way:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
@@ -244,6 +259,7 @@ New-NetFirewallRule -DisplayName 'Lab Connect analyzer 6575' -Direction Inbound 
 | Gateway service | `CareLabConnect` in Windows Services |
 | HTTPS service | `caddy` in Windows Services |
 | Status icon | `C:\LabConnect\labconnect-tray.exe`, started for every user who signs in |
+| Support command | `lc`, from `C:\LabConnect\lc.ps1` (see [Support commands](#support-commands)) |
 
 Docker Desktop starts only when a user signs in to Windows, so the server runs only while the PC is signed in. Tell the lab not to sign out or shut the PC down at night.
 
@@ -268,11 +284,13 @@ docker @dc exec web labconnect-server labconnect_operator approver --roles read 
 
 ### Status icon
 
-A coloured dot by the clock (it may be under the **^** arrow) shows whether Lab Connect is running. Hover over it for the reason. Right-click it for **Open console**. It only reports: it never starts or stops anything.
+The CARE logo by the clock (it may be under the **^** arrow) shows whether Lab Connect is running, by the coloured dot on it. It starts when anyone signs in. Hover over it for the reason and how many samples are held in Clinical review. Right-click it for **Open console** or **Quit**. It only reports: it never starts or stops anything.
 
-- **Green**: the gateway service and the console are running.
-- **Amber**: running, but something needs attention: samples held in Clinical review, CARE could not be reached, or the worker is not running.
+- **Green**: the gateway service, the console and the worker are running and CARE can be reached. Held samples alone do not change the colour.
+- **Amber**: something needs attention: the worker is not running, CARE could not be reached, or an analyzer has sent no results for 30 minutes during lab hours (08:00–18:00 by default).
 - **Red**: the gateway service is stopped, or the console is not answering.
+
+To change the lab hours, set `LABCONNECT_LAB_HOURS` in `C:\LabConnect\private\labconnect.env`, for example `LABCONNECT_LAB_HOURS=7,20`, or `0,24` for a lab open all day, or `off` to turn the silence warning off for results-only analyzers. `LABCONNECT_SILENCE_MINUTES` changes the 30 minutes. After changing either, run `docker @dc up -d --force-recreate web worker` (set up `$dc` as in [Support commands](#support-commands)): `lc restart` does not read a changed settings file.
 
 ## Connect the analyzer
 
@@ -306,18 +324,21 @@ If the analyzer’s manual says the LIS must connect to the analyzer instead, es
 
 This is the console’s first two steps, **Connect the lab PC** and **Choose the analyzer**. You need a console user with manage permission.
 
-1. Open **Facility setup** and select **Add an analyzer**.
-2. **Connect the lab PC.** 2-setup already connected it: it should show **Connected**. If it says **Not responding**, start the gateway service (admin PowerShell: `Start-Service CareLabConnect`) and reload the page.
-3. Under **Order locations**, tick the lab’s CARE locations (for example Haematology Lab) and select **Save order locations**. Lab Connect only picks up orders sent to these locations. They start as the ones given to 2-setup.
-4. **Choose the analyzer.** Fill in:
-    - **Analyzer model**: from [Supported analyzer models](#supported-analyzer-models).
-    - **Analyzer name**: what the lab calls it, for example Haematology 1.
-    - **Workflow**: **Results only**, the only workflow supported.
-    - **Listen on** and **Analyzer IP address**: from the [layout table](#point-the-analyzer-at-lab-connect).
-    - **Push destination**: leave empty. It is only for orders sent automatically, which are not supported.
-5. Select **Add analyzer**. The connection panel should show **Listening on**, then **Analyzer connected** once the analyzer connects.
+1. Open **Settings** and select **Add an analyzer**.
+2. **Connect the lab PC.** 2-setup already connected it, so this step shows a tick and the console opens on step 2. Select **1. Connect the lab PC** to check it: **Lab PC** should show **Connected**. If it shows **Not responding**, start the gateway service (admin PowerShell: `Start-Service CareLabConnect`) and reload the page.
+3. On the same step, under **Order locations**, tick the lab’s CARE locations (for example Haematology Lab) and select **Save and continue**. Lab Connect only picks up orders sent to these locations. They start as the ones given to 2-setup.
 
-If the panel shows **Refused a connection from** another address, the analyzer is sending from a different IP. Select **Use &lt;that IP>**, then reserve that IP in the router so it does not change. To change the port or IP later, use **Change port or analyzer address** on the same panel.
+    ![The Connect the lab PC step: the lab PC is connected and the order locations are ticked](field-setup-connect-lab-pc.png)
+
+4. **Choose the analyzer.** Pick the **Analyzer model** from [Supported analyzer models](#supported-analyzer-models) and select **Next**. Check it against the name on the analyzer: the model and workflow cannot be changed later. Then fill in:
+    - **Analyzer name**: what the lab calls it, for example Haematology 1.
+    - **Lab PC**: leave it as it is.
+    - **Workflow**: **Results only**, the only workflow supported.
+    - **Listen on** and **Analyzer IP address**: from the [layout table](#point-the-analyzer-at-lab-connect). **Listen on** is filled in with the model’s port; another free port is offered if an analyzer on this lab PC already uses it.
+    - **Push destination**, shown for some models: leave it empty. It is only for orders sent automatically, which are not supported.
+5. Select **Add analyzer**. The console moves on to **Check test names and units**.
+
+![The Choose the analyzer step, filled in for a direct connection](field-setup-choose-analyzer.png)
 
 ## Link the analyzer to CARE tests
 
@@ -326,13 +347,15 @@ This is the console’s **Check test names and units** step. It tells Lab Connec
 **A CARE test can be linked to only one analyzer.** One analyzer can run several CARE tests.
 
 1. Under **Find CARE tests**, search by name (for example, CBC), tick the tests this analyzer runs, then select **Next: match tests**.
-2. In **Match each test**, set **Choose analyzer specimen** if asked. It is saved for every analyzer of this model at the facility.
+2. In **Match each test**, set **Choose analyzer specimen** if asked; if the analyzer reports only one specimen, it is chosen for you. It is saved for every analyzer of this model at the facility.
 3. For each CARE result, check the **Analyzer test** and unit. Take extra care where two tests have similar names or share a unit.
-4. For a result this analyzer does not produce (calculated values, or ones from another analyzer), choose **Not from this machine (enter in CARE)**.
-5. Select **Save tests**. If **Fix these before saving** appears, fix each item listed, or ask the CARE team to fix the test in CARE, then save again.
-6. Under **Analyzer tests not matched to CARE**, tick the tests CARE never orders and select **Save ignored tests**. They are then kept in Lab Connect instead of waiting in Clinical review.
+4. For a result this analyzer does not produce (calculated values, or ones from another analyzer), choose **Not from this machine**. Staff then enter that result in CARE by hand.
+5. Under **Analyzer tests not matched to CARE**, tick **Ignore** next to each test CARE never orders. **Ignore all N below** ticks every test the analyzer sent in the last 14 days; tests it has not sent yet are under **Not sent so far**. They are then kept in Lab Connect instead of waiting in Clinical review for every sample.
+6. Select **Save tests**. If **Fix these before saving** appears, fix each item listed, or ask the CARE team to fix the test in CARE, then save again.
 
-If a warning says *Orders for &lt;test> go to &lt;location>; this Lab Connect watches &lt;other location>*, go back to the **Connect the lab PC** step, tick that location under **Order locations** and select **Save order locations**. Otherwise results for those orders are not picked up.
+![Matching tests. Haemoglobin is matched; white cell and platelet counts need attention because CARE expects a different unit](field-setup-match-tests.png)
+
+If a warning says *Orders for &lt;test> go to &lt;location>; this Lab Connect watches &lt;other location>*, go back to the **Connect the lab PC** step, tick that location under **Order locations** and select **Save and continue**. Otherwise results for those orders are not picked up.
 
 **Common catches**
 
@@ -348,11 +371,18 @@ The setup is done when one real result appears in CARE as a **Preliminary** repo
 
 You need a console user with review permission.
 
-1. **Get one result through.** Use the lab’s next labelled tube for a test ordered in CARE. The lab cannot run samples on demand, so do not ask for an extra one. Write down that tube’s barcode and keep the analyzer’s printout for it. If a result has already arrived, use it.
-2. The result appears on the page when the analyzer sends it; the page checks every 30 seconds. Under **Result received**, choose it.
-3. Scan or type the tube’s barcode in **Sample barcode**, then select **Check this sample**.
-4. Compare each value and unit under **Results from the test sample** with the printout. Every test should say it is matched to CARE. Then select **Continue**.
-5. In CARE, open the patient’s order for that tube and its **Preliminary** report. Every matched result should be there. If some are missing, reload the page with **Ctrl+F5** before you investigate.
+1. **Get one result through.** Use the lab’s next labelled tube for a test ordered in CARE. The analyzer must send the tube’s barcode as the sample ID, so scan or type it on the analyzer when the tube is run. The console refuses a barcode that does not match the sample ID on the result. The lab cannot run samples on demand, so do not ask for an extra one. Write down that tube’s barcode and keep the analyzer’s printout for it. If a result has already arrived, use it.
+2. The **Connection** panel shows **Ready on port &lt;port>** once the lab PC is listening. **Analyzer connected** shows only while the analyzer holds the connection; many analyzers connect just to send a result, so **Waiting for the analyzer** between results is normal. **Last message** shows when it last sent something.
+3. The result appears on the page when the analyzer sends it; the page checks every 30 seconds. Under **Result received**, choose it.
+4. Scan or type the tube’s barcode in **Sample barcode**, tick **I ran this sample on &lt;analyzer>**, then select **Check this sample**.
+5. Compare each value and unit under **Results from the test sample** with the printout. Every test should say it is matched to CARE. Then select **Continue**.
+6. In CARE, open the patient’s order for that tube and its **Preliminary** report. Every matched result should be there. If some are missing, reload the page with **Ctrl+F5** before you investigate.
+
+If the panel shows **Refused a connection from** another address, the analyzer is sending from a different IP than the one entered. If you just sent a result from this analyzer, select **Use &lt;that IP>**, then reserve that IP in the router so it does not change. To change the port or IP later, use **Change port or analyzer address** on the same panel.
+
+![The analyzer sent from a different IP than the one entered](field-setup-refused-connection.png)
+
+![Checking the test sample: the result is chosen, the tube’s barcode entered and the box ticked](field-setup-check-sample.png)
 
 **Send a test copy** checks the path into CARE again without a new sample. Choose a result Lab Connect has already received, and enter the sample ID of the **test patient** sample from the CARE team. Lab Connect posts the same values, without patient details, to that sample’s orders, and they show in CARE within a minute. This is a real post to CARE, before or after go-live, so **never enter a real patient’s sample ID**.
 
@@ -363,10 +393,15 @@ You need the approver’s own console user, with approve permission.
 1. Fill in the paper sign-off form: analyzer and site, the test sample, each result on the printout against CARE. The lab’s approver signs it.
 2. The approver signs in to the console. **Signed off by** is the signed-in user and today’s date.
 3. Under **Signed sign-off sheet (photo or PDF)**, upload a photo or PDF of the signed form.
-4. Two fields are usually filled in from the test sample: **slowest reply time (milliseconds)**, how long Lab Connect took to answer the analyzer, and **fingerprint of the signed test record**, a 64-character code that identifies the bench test. If either is empty, escalate rather than guess.
-5. Tick the box confirming the results were checked against the printout, then select **Go live**.
+4. Lab Connect fills in the bench record from the test sample. If **slowest reply time (milliseconds)** is asked for, the lab PC measures it from the analyzer’s next result: wait for the lab’s next ordered tube on this analyzer, then reload the page. Do not ask the lab to run an extra sample. If the hint says to copy it from the sign-off sheet and it is not there, escalate. If **fingerprint of the signed test record** is asked for, escalate rather than guess.
+5. If a warning lists tests with no CARE match, go back to **Check test names and units** and match or ignore them; otherwise they wait in Clinical review for every sample.
+6. Tick the box confirming the results were checked against the printout, then select **Go live**.
 
-After go-live, a routine tube needs no action in Lab Connect. The lab runs it as usual, the result goes to CARE as **Preliminary**, and a clinician releases it there.
+![The Go live step, signed in as the approver](field-setup-go-live.png)
+
+After go-live, a routine tube needs no action in Lab Connect. The lab runs it as usual, the result goes to CARE as **Preliminary**, and a clinician releases it there. **Bench overview** shows the analyzer as **Live**, when the lab PC was last seen and any problems to fix.
+
+![Bench overview after go-live](field-setup-bench-overview.png)
 
 ## Troubleshooting
 
@@ -379,7 +414,7 @@ When no result arrives, check the network connection first: it is the cause far 
 | **Waiting for the analyzer** never changes | A VPN on the lab PC, Wi-Fi between the PC and the router, the wrong LIS IP or port on the analyzer, or the port closed in the firewall | Check in this order: disconnect every VPN, including ones in other Windows accounts. Use a cable or a USB-to-LAN adapter to the same router as the analyzer. Check the analyzer against the [layout table](#point-the-analyzer-at-lab-connect). Check the port is open (see [Opening another port](#opening-another-port)). |
 | **Refused a connection from** another IP | The analyzer sends from a different address than its screen shows | Select **Use &lt;that IP>**, then reserve that IP in the router. |
 | **Port blocked** | Another program, often the vendor’s own LIS software, uses the port | Close that program, or choose a free port under **Change port or analyzer address** and set the same port on the analyzer. |
-| The lab PC shows **Not responding** | The gateway service is stopped | Admin PowerShell: `Start-Service CareLabConnect`. |
+| **Lab PC** shows **Not responding** | The gateway service is stopped | Admin PowerShell: `Start-Service CareLabConnect`, then `lc status`. `lc logs gateway` shows when it stopped or crashed. |
 
 ### Install and running
 
@@ -388,10 +423,10 @@ When no result arrives, check the network connection first: it is the cause far 
 | 1-prepare stops: *Virtualization is off* | Virtualization is disabled in the BIOS/UEFI | Restart into the BIOS/UEFI, enable Intel VT-x or AMD SVM (often under CPU or Advanced), then run 1-prepare again. |
 | Docker stuck on “Starting the Docker Engine” | Virtualization off, or WSL out of date | Check Task Manager > Performance > CPU shows **Virtualization: Enabled**. Then run `wsl --update` and `wsl --shutdown` as admin, and restart Docker Desktop. If still stuck, escalate. Do not use Docker’s **Clean / Purge data**: it can delete Lab Connect’s database. |
 | 2-setup stops with an error | A missing permission or a wrong URL | Fix what it names and run it again. Finished steps are skipped. |
-| Nothing works after a power cut or restart | Nobody signed in, so Docker has not started | Sign in, wait for Docker Desktop to start, then check `Get-Service CareLabConnect,caddy` shows both Running. |
-| Status icon is amber | Samples held in Clinical review, CARE not reached, or the worker stopped | Hover over the icon for the reason. For held samples, see [Results do not reach CARE](#results-do-not-reach-care). |
-| Status icon is red | The gateway service is stopped, or the console is not answering | `Start-Service CareLabConnect`. Check Docker Desktop is running. |
-| CARE refused the service account’s username or password | The password was changed in CARE, or is wrong on the lab PC | In `C:\LabConnect\private\labconnect.env`, fix `CARE_SERVICE_PASSWORD` (or `CARE_SERVICE_USERNAME`), then restart Lab Connect: `docker @dc up -d --force-recreate web worker` (set up `$dc` as in [Useful commands](#useful-commands)). |
+| Nothing works after a power cut or restart | Nobody signed in, so Docker has not started | Sign in, wait for Docker Desktop to start, then run `lc status`. Also check `Get-Service caddy` shows Running. |
+| Status icon is amber | The worker stopped, CARE not reached, or an analyzer silent for 30 minutes in lab hours | Hover over the icon for the reason. Run `lc status`. If the worker is not running, `lc restart worker`; check `lc logs worker` for why. For a silent analyzer, see [The analyzer does not connect](#the-analyzer-does-not-connect). |
+| Status icon is red | The gateway service is stopped, or the console is not answering | Check Docker Desktop is running, then `lc restart all`. `lc logs web` shows why the console stopped. |
+| CARE refused the service account’s username or password | The password was changed in CARE, or is wrong on the lab PC | In `C:\LabConnect\private\labconnect.env`, fix `CARE_SERVICE_PASSWORD` (or `CARE_SERVICE_USERNAME`), then restart Lab Connect: `docker @dc up -d --force-recreate web worker` (set up `$dc` as in [Support commands](#support-commands)). |
 
 ### Matching tests
 
@@ -399,40 +434,48 @@ When no result arrives, check the network connection first: it is the cause far 
 | --- | --- | --- |
 | *An active facility definition is required: a quantity with a UCUM unit, or text with no unit* | The CARE observation definition is inactive, or of the wrong type | Ask the CARE team to set it active, with **Permitted Data Type** Quantity and a UCUM unit (or Text with no unit for a word result). |
 | **No matching analyzer test** | The unit or code differs between CARE and the analyzer | Compare the analyzer’s unit setting with the CARE unit. Ask the CARE team if the CARE test is wrong. |
-| Orders for a test go to a location this Lab Connect does not watch | That order location is not ticked | In the **Connect the lab PC** step, tick it under **Order locations** and select **Save order locations**. |
+| Orders for a test go to a location this Lab Connect does not watch | That order location is not ticked | In the **Connect the lab PC** step, tick it under **Order locations** and select **Save and continue**. |
 
 ### Results do not reach CARE
 
-Held results wait in **Clinical review**. Open it, find the sample ID and select **Review tests**: held tests are grouped under the reason. Find the reason below.
+Start at **Problems to fix** on the Bench overview: each line says what is wrong and what to do. Held results wait in **Clinical review**. Open it, find the sample ID and select **Review tests**: held tests are grouped under the reason. Find the reason below, fix the cause, then select **Retry this sample now**. **Dismiss** means the value is never sent: use it only after entering the value in CARE by hand, or deciding it is not needed.
 
 | What you see | Likely cause | What to do |
 | --- | --- | --- |
 | CARE has no specimen with this sample ID | The tube was not collected in CARE yet, or its ID was mistyped | Check the tube’s ID and that it was collected in CARE. Lab Connect looks the tube up again for a day, so a late collection still goes through. |
 | The sample is in CARE but the Lab Connect service account can’t read it | The order’s location is not under the lab’s department | Ask the CARE team to add the lab’s department to the patient’s encounter, or to put the order’s location under the lab’s department. |
 | The sample ID is on more than one specimen or patient visit | The same sample ID was used twice in CARE | Give each tube its own sample ID in CARE. |
-| Clinical review fills with tests CARE never orders | The analyzer sends extra tests, for example calculated values | In **Check test names and units**, tick them under **Analyzer tests not matched to CARE**, then select **Save ignored tests**. |
+| Clinical review fills with tests CARE never orders | The analyzer sends extra tests, for example calculated values | In **Check test names and units**, tick them under **Analyzer tests not matched to CARE**, then select **Save tests**. |
 | Only some results appear in CARE | The page was not reloaded, or a test is not matched | Reload with **Ctrl+F5**. Then check the test in **Check test names and units**. |
 
-### Useful commands
+### Support commands
 
-Run these in an admin PowerShell. Set up `$dc` first; the other commands use it.
+2-setup installs `lc`, a support command for the lab PC. Open PowerShell with **Run as administrator** and run `lc status` first. `lc` finds the settings file and Docker project itself.
+
+| Command | What it does |
+| --- | --- |
+| `lc status` | Gateway service, containers, when the gateway last checked in, the newest result per analyzer, and how many samples are held. No patient data. |
+| `lc logs [web\|worker\|gateway] [minutes]` | Logs for the last 30 minutes, or the number given. With no name: web and worker. `gateway` shows the service’s starts, stops and crashes from Windows; the gateway keeps no log file. |
+| `lc ps` | The Docker containers. |
+| `lc restart web\|worker\|all` | Restart one container, or web, worker and the gateway service. |
+| `lc shell` | Django shell in the worker, for engineering. |
+
+`lc` works in any PowerShell window opened after 2-setup. In a window opened before that, run `C:\LabConnect\bin\lc.cmd status`.
+
+To check that Lab Connect is listening, and whether the analyzer is connected, use the analyzer’s port:
+
+```powershell
+netstat -an | findstr 2575
+```
+
+A `LISTENING` line on the port (`0.0.0.0` or `127.0.0.1`) means Lab Connect is ready. An `ESTABLISHED` line means the analyzer, or the middleware, is connected.
+
+A few steps in this guide call Docker directly. They use `$dc`, set up like this in an admin PowerShell:
 
 ```powershell
 $env:LABCONNECT_ENV_FILE='C:\LabConnect\private\labconnect.env'
 $dc = @('compose','-p','labconnect','--env-file',$env:LABCONNECT_ENV_FILE,'-f','C:\LabConnect\src\deploy\standalone\compose.yaml')
-
-# Server status and logs
-docker @dc ps
-docker @dc logs --tail 200 web worker
-
-# Gateway and HTTPS services
-Get-Service CareLabConnect,caddy
-
-# Is Lab Connect listening, and is the analyzer connected? Use the analyzer's port.
-netstat -an | findstr 2575
 ```
-
-In the `netstat` output, a `LISTENING` line on the port (`0.0.0.0` or `127.0.0.1`) means Lab Connect is ready. An `ESTABLISHED` line means the analyzer, or the middleware, is connected.
 
 ## Handover, updates and escalation
 
@@ -456,7 +499,7 @@ Engineering sends each update as a package with its own `UPDATE.md`. Follow it, 
 
 **After updating to 0.6.0**
 
-Open **Facility setup**. In the **Connect the lab PC** step, confirm the lab’s **Order locations**. In **Check test names and units**, ignore unused analyzer tests.
+Open **Settings** and the analyzer. In the **Connect the lab PC** step, confirm the lab’s **Order locations**. In **Check test names and units**, ignore unused analyzer tests.
 
 ### Escalate to engineering
 
@@ -471,7 +514,7 @@ Open **Facility setup**. In the **Connect the lab PC** step, confirm the lab’s
 - The site and the analyzer model and firmware.
 - What you did, what you expected, and what you saw, with the exact message.
 - A screenshot of the console page.
-- The output of `docker @dc logs --tail 200 web worker`.
+- The output of `lc status` and `lc logs`.
 - The sample ID, if a result is involved. Never send patient names.
 
 Engineering contact for escalations: to be confirmed.

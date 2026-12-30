@@ -35,8 +35,8 @@ h3 {{ font-size: 13pt; margin: 7mm 0 2mm; }}
 h4 {{ font-size: 10.5pt; margin: 5mm 0 2mm; }}
 h3, h4 {{ page-break-after: avoid; }}
 p {{ margin: 0 0 2.5mm; }}
-ul, ol {{ margin: 0 0 3mm; padding-left: 6mm; page-break-inside: avoid; }}
-li {{ margin-bottom: 1.2mm; }} li p {{ margin: 0; }}
+ul, ol {{ margin: 0 0 3mm; padding-left: 6mm; }}
+li {{ margin-bottom: 1.2mm; page-break-inside: avoid; }} li p {{ margin: 0; }}
 li.check {{ list-style: none; margin-left: -5mm; padding-left: 4mm; text-indent: -4mm; }}
 li.check ul {{ text-indent: 0; margin: 1mm 0 0; }} li.check li {{ margin-bottom: .4mm; }}
 code {{ font: 8.6pt Menlo, Consolas, monospace; background: #f1f4f8; padding: 0 .5mm; }}
@@ -47,6 +47,7 @@ table {{ width: 100%; border-collapse: collapse; margin: 1mm 0 4mm; font-size: 8
 th, td {{ border: 1px solid #d0d7de; padding: 1.6mm 2mm; vertical-align: top; text-align: left; }}
 th {{ background: #f1f4f8; }} tr {{ page-break-inside: avoid; }}
 img {{ width: 100%; }}
+img[src$=".png"] {{ width: auto; max-width: 100%; max-height: 215mm; display: block; margin: 2mm auto 4mm; border: 1px solid #d0d7de; page-break-inside: avoid; }}
 a {{ color: #0969da; }}
 .chapter a[href^="#"] {{ color: inherit; text-decoration: none; border-bottom: 1px dotted #0969da; }}
 .chapter a[href^="#"]::after {{ content: " (p. " target-counter(attr(href), page) ")"; color: #59636e; }}
