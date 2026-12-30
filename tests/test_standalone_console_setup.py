@@ -49,7 +49,9 @@ class SetupConfirmationTests(TestCase):
         )
         self.browser = Client(enforce_csrf_checks=True)
         self.browser.force_login(self.user)
-        self.url = f"/facilities/{FACILITY}?tab=facility-setup&machine={self.machine.pk}&step=3"
+        self.url = (
+            f"/facilities/{FACILITY}?tab=settings&machine={self.machine.pk}&step=3"
+        )
 
     def post(self, **data):
         return self.browser.post(
@@ -79,7 +81,7 @@ class SetupConfirmationTests(TestCase):
                 approved_by=self.user,
             )
         with patch("standalone.clinical.list_definitions", return_value=[definition]):
-            page = self.browser.get(f"/facilities/{FACILITY}?tab=mapping-approvals")
+            page = self.browser.get(f"/facilities/{FACILITY}?tab=settings&matches=1")
         self.assertContains(page, "<td>White cells</td>", html=True)
         self.assertContains(page, "<td>CARE test not found</td>", html=True)
 
@@ -136,7 +138,7 @@ class SetupConfirmationTests(TestCase):
 class ComponentSetupFormTests(SetupActivities, APITestCase):
     def test_each_component_is_a_selectable_row_and_saves(self):
         self.results_only_adx()
-        self.url = f"/facilities/{ACTIVITY_FACILITY}?tab=facility-setup&machine={self.device.pk}&step=3"
+        self.url = f"/facilities/{ACTIVITY_FACILITY}?tab=settings&machine={self.device.pk}&step=3"
         diff = self.differential()
         self.panel["observation_result_requirements"].append(diff)
         browser = Client(enforce_csrf_checks=True)
@@ -243,7 +245,7 @@ class TestCopyTests(SetupActivities, APITransactionTestCase):
             accession=self.SAMPLE,
             approved_by=self.actor,
         )
-        self.url = f"/facilities/{ACTIVITY_FACILITY}?tab=facility-setup&machine={self.device.pk}&step=4"
+        self.url = f"/facilities/{ACTIVITY_FACILITY}?tab=settings&machine={self.device.pk}&step=4"
         self.browser = Client(enforce_csrf_checks=True)
         self.browser.force_login(self.actor)
         self.assertContains(self.browser.get(self.url), "Send a test copy")
@@ -494,7 +496,9 @@ class OrderLocationTests(SetupActivities, APITestCase):
         )
         self.browser = Client(enforce_csrf_checks=True)
         self.browser.force_login(self.actor)
-        self.base = f"/facilities/{ACTIVITY_FACILITY}?tab=facility-setup&machine={self.device.pk}"
+        self.base = (
+            f"/facilities/{ACTIVITY_FACILITY}?tab=settings&machine={self.device.pk}"
+        )
 
     def save(self, *locations, encounters=""):
         self.browser.get(self.base + "&step=1")

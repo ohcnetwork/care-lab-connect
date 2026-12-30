@@ -29,8 +29,9 @@
   </aside>
   <main id="main-content" class="page" tabindex="-1">
     <header class="page-head">
-      <div class="row"><h1>{{ title }}</h1>{% if dashboard.demo %}<span class="badge warning">Demo data</span>{% endif %}</div>
-      {% if tab == "bench-overview" %}<a class="btn btn-secondary btn-small" href="{{ console_path }}">Refresh</a>{% endif %}
+      <div>{% if back %}<a class="back" href="{{ back.url }}">← {{ back.label }}</a>{% endif %}
+        <div class="row"><h1>{{ title }}</h1>{% block status %}{% endblock %}{% if dashboard.demo %}<span class="badge warning">Demo data</span>{% endif %}</div></div>
+      {% block actions %}{% endblock %}
     </header>
 {% else %}
   <main id="main-content" class="public-page" tabindex="-1">

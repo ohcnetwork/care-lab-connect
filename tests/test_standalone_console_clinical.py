@@ -360,7 +360,7 @@ class ClinicalConsoleTests(TestCase):
         page = self.browser.get(detail)
         self.assertContains(page, "Sample SAMPLE-PRIVATE-42 · Synthetic CBC")
         self.assertContains(page, "Preview result<span", count=2)
-        self.assertContains(page, "Back to all samples on hold")
+        self.assertContains(page, "All samples on hold")
 
         def decide(row):
             preview = self.post(detail, "case-preview", analyte_id=row.pk)
@@ -552,10 +552,8 @@ class ClinicalConsoleTests(TestCase):
             "service_request": top,
         }
         match = (top, tube)
-        care.label.side_effect = (
-            lambda code: ("found", match)
-            if code == self.work.accession
-            else ("absent", None)
+        care.label.side_effect = lambda code: (
+            ("found", match) if code == self.work.accession else ("absent", None)
         )
         care.tube.return_value = match
         care.order.side_effect = lambda pk: top if str(pk) == top["id"] else second

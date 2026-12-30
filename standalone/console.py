@@ -30,11 +30,15 @@ SECTIONS = {
     "bench-overview": ("Bench overview", "console_overview"),
     "worklist": ("Worklist", "console_clinical"),
     "clinical-review": ("Clinical review", "console_clinical"),
-    "mapping-approvals": ("Mapping approvals", "console_setup"),
-    "facility-setup": ("Facility setup", "console_setup"),
     "settings": ("Settings", "console_setup"),
 }
 OVERVIEW = "bench-overview"
+# Old tabs that are now part of Settings, so saved links keep working.
+MOVED = {
+    "machine-setup": {"step": "3"},
+    "facility-setup": {},
+    "mapping-approvals": {"matches": "1"},
+}
 ASSETS = {
     "console.css": "text/css; charset=utf-8",
     "care-tokens.css": "text/css; charset=utf-8",
@@ -262,12 +266,10 @@ def facility_page(request, facility):
     if not grants["read"]:
         return _error(request, 403, "Access to this facility is not authorized.")
     tab = request.GET.get("tab") or OVERVIEW
-    if tab == "machine-setup" and request.method == "GET":
-        # Machine setup became step 3 of Facility setup; keep old links working.
+    if tab in MOVED and request.method == "GET":
         query = request.GET.copy()
-        query["tab"] = "facility-setup"
-        if "machine" in query:
-            query["step"] = "3"
+        for key, value in {"tab": "settings", **MOVED[tab]}.items():
+            query[key] = value
         return HttpResponseRedirect(request.path + "?" + query.urlencode())
     if tab not in SECTIONS:
         return _error(request, 404, "This console section was not found.")

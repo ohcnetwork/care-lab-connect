@@ -28,13 +28,6 @@ MODES = {
     "push": "Orders sent automatically",
     "results": "Results only",
 }
-STATES = {
-    "active": "Live",
-    "paused": "On hold",
-    "commissioning": "Needs test sample",
-    "needs_activity": "Needs tests checked",
-    "revoked": "Lab PC disconnected",
-}
 # Plain names for each direction on the sign-off form.
 DIRECTIONS = {
     "results": "Results",
@@ -331,25 +324,35 @@ def _step(machine):
     return 5
 
 
+def _screen(api, title, **context):
+    """A screen opened from Settings, with its way back."""
+    back = {"url": api.url(), "label": "Settings"}
+    return {"title": title, "back": back, **context}
+
+
 def _overview(dashboard, api):
+    holds: dict[str, dict[str, Any]] = {}
+    for d in dashboard["devices"]:
+        hold = holds.setdefault(
+            d["profile"],
+            {"id": d["profile"], "names": [], "paused": d["profile_paused"]},
+        )
+        hold["names"].append(d["name"])
     return {
         "analyzers": [
-            {
-                **d,
-                "state_name": STATES[d["automation"]["state"]],
-                "next": STEPS[_step(d) - 1],
-                "url": api.url(machine=d["id"]),
-            }
+            {**d, "next": STEPS[_step(d) - 1], "url": api.url(machine=d["id"])}
             for d in dashboard["devices"]
         ],
         "add_url": api.url(add=1),
+        "connect_url": api.url(connect=1),
+        "matches_url": api.url(matches=1),
+        "holds": list(holds.values()),
+        "online": [str(g["id"]) for g in dashboard["gateways"] if _online(g)],
     }
 
 
-def _facility_page(dashboard, api, params, catalog=True, step=None):
+def _analyzer_page(dashboard, api, params, catalog=True, step=None):
     identity = params.get("machine", "")
-    if not identity and not params.get("add"):
-        return _overview(dashboard, api)
     machine = (
         _find(dashboard["devices"], identity, "Choose a machine at this facility.")
         if identity
@@ -375,6 +378,7 @@ def _facility_page(dashboard, api, params, catalog=True, step=None):
             live,
         ]
     context = {
+        **_screen(api, machine["name"] if machine else "Add an analyzer"),
         "step": step,
         "step_name": STEPS[step - 1],
         "steps": [
@@ -388,6 +392,7 @@ def _facility_page(dashboard, api, params, catalog=True, step=None):
         ],
         "machine": machine,
         "available_gateways": gateways,
+        "connect_url": api.url(connect=1),
         "next_url": api.url(**where, step=step + 1) if step < len(STEPS) else "",
     }
     try:
@@ -475,21 +480,6 @@ def _results_context(device, step):
     }
 
 
-def _settings_page(dashboard, connect=False):
-    holds: dict[str, dict[str, Any]] = {}
-    for d in dashboard["devices"]:
-        hold = holds.setdefault(
-            d["profile"],
-            {"id": d["profile"], "names": [], "paused": d["profile_paused"]},
-        )
-        hold["names"].append(d["name"])
-    return {
-        "connect": connect,
-        "holds": list(holds.values()),
-        "online": [str(g["id"]) for g in dashboard["gateways"] if _online(g)],
-    }
-
-
 def _directions(machine, model):
     measured = machine["telemetry"].get("max_response_ms")
     trace = (machine["commissioning"] or {}).get("trace_sha256", "")
@@ -521,7 +511,7 @@ def _facility_action(request, dashboard, api):
     )
     if op == "enroll":
         issue = api.post("lc-enroll", data={"name": post.get("name", "")})
-        return {"issued": issue}
+        return _screen(api, "New connection code", issued=issue)
     if op in {"rotate", "revoke", "confirm-rotate", "confirm-revoke"}:
         gateway = _find(
             dashboard["gateways"],
@@ -529,14 +519,19 @@ def _facility_action(request, dashboard, api):
             "Select a gateway at this facility.",
         )
         if op in {"rotate", "revoke"}:
-            return {
-                "confirm_gateway": gateway,
-                "gateway_operation": op,
-            }
+            title = (
+                "Issue a new connection code for" if op == "rotate" else "Disconnect"
+            )
+            return _screen(
+                api,
+                f"{title} {gateway['name']}?",
+                confirm_gateway=gateway,
+                gateway_operation=op,
+            )
         action_name = op.removeprefix("confirm-")
         result = api.post("lc-" + action_name, pk=gateway["id"])
         if action_name == "rotate":
-            return {"issued": result}
+            return _screen(api, "New connection code", issued=result)
         return api.redirect("Lab PC disconnected.")
     if op == "order-locations":
         api.post(
@@ -601,6 +596,7 @@ def _facility_action(request, dashboard, api):
         return api.redirect(
             "Analyzer paused." if value else "Analyzer resumed.",
             machine=machine["id"],
+            step=request.GET.get("step", ""),
         )
     if op == "edit-connection":
         connection = {
@@ -678,7 +674,7 @@ def _facility_action(request, dashboard, api):
         api.post("lc-activate", pk=machine["id"], data=payload)
         # Step 5 itself says the analyzer is live; no banner on top of it.
         return api.redirect(machine=machine["id"])
-    _fail("Choose a facility setup action.")
+    _fail("Choose a settings action.")
 
 
 def _hold(post):
@@ -694,6 +690,7 @@ def _mapping_page(dashboard, api):
         titles = {str(d["id"]): d["title"] for d in definitions}
     devices = {str(d["id"]): d["name"] for d in dashboard["devices"]}
     return {
+        "matches": True,
         "history": [
             {
                 **row,
@@ -703,32 +700,34 @@ def _mapping_page(dashboard, api):
                 ),
             }
             for row in dashboard["mappings"]
-        ]
+        ],
     }
 
 
 def page_context(request, tab, dashboard, api, catalog=True, step=None):
-    if tab == "facility-setup":
-        params = request.GET.copy()
-        if request.method == "POST" and request.POST.get("machine"):
-            params["machine"] = request.POST["machine"]
-        context = _facility_page(dashboard, api, params, catalog, step)
-        # Waiting for the analyzer's first result: look again without a click.
-        if (
-            context.get("step") == 4
-            and request.method == "GET"
-            and not context.get("test_receipts")
-        ):
-            context["auto_refresh"] = True
-        return context
-    if tab == "settings":
-        return _settings_page(dashboard, bool(request.GET.get("connect")))
-    return _mapping_page(dashboard, api)
+    params = request.GET.copy()
+    if request.method == "POST" and request.POST.get("machine"):
+        params["machine"] = request.POST["machine"]
+    if params.get("matches"):
+        return _screen(api, "Approved matches", **_mapping_page(dashboard, api))
+    if params.get("connect"):
+        return _screen(api, "Connect another lab PC", connect=True)
+    if not params.get("machine") and not params.get("add"):
+        return _overview(dashboard, api)
+    context = _analyzer_page(dashboard, api, params, catalog, step)
+    # Waiting for the analyzer's first result: look again without a click.
+    if (
+        context["step"] == 4
+        and request.method == "GET"
+        and not context.get("test_receipts")
+    ):
+        context["auto_refresh"] = True
+    return context
 
 
 def action(request, tab, dashboard, api):
     step = None
-    if tab == "facility-setup" and request.POST.get("action") in MACHINE_ACTIONS:
+    if request.POST.get("action") in MACHINE_ACTIONS:
         result = _machine_action(request, dashboard, api)
         step = 3
     else:

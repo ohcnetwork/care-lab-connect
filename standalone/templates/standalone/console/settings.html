@@ -1,20 +1,61 @@
 {% extends "standalone/console/base.html" %}
 {% load console_display %}
+{% block status %}{% if machine %}<span class="badge {{ machine.automation.state|status_tone }}">{{ machine.automation.state|analyzer_state }}</span>{% endif %}{% endblock %}
+{% block actions %}{% if permissions.manage %}{% if add_url %}<a class="btn" href="{{ add_url }}">Add an analyzer</a>
+{% elif machine and machine.status != "draft" %}<form method="post">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="paused" value="{{ machine.source_paused|yesno:"no,yes" }}">
+  <button class="btn btn-secondary" name="action" value="machine-hold">{{ machine.source_paused|yesno:"Resume,Pause" }} analyzer</button></form>{% endif %}{% endif %}{% endblock %}
 {% block content %}
 <div class="stack">
 {% if confirm_gateway %}
-<section class="card stack" aria-labelledby="confirm-heading">
-  <h2 id="confirm-heading">{% if gateway_operation == "rotate" %}Issue a new connection code for{% else %}Disconnect{% endif %} {{ confirm_gateway.name }}?</h2>
-  <p>{% if gateway_operation == "rotate" %}The lab PC stops working until the new code is entered on it.{% else %}The lab PC stops sending results until it is connected again with a new code.{% endif %}</p>
-  <form method="post" class="row">{% csrf_token %}<input type="hidden" name="gateway" value="{{ confirm_gateway.id }}">
-    <a class="btn btn-secondary" href="{{ console_path }}?tab=settings">Cancel</a>
-    <button class="btn btn-danger" name="action" value="confirm-{{ gateway_operation }}">{% if gateway_operation == "rotate" %}Issue new code{% else %}Disconnect{% endif %}</button>
-  </form>
+<p>{% if gateway_operation == "rotate" %}The lab PC stops working until the new code is entered on it.{% else %}The lab PC stops sending results until it is connected again with a new code.{% endif %}</p>
+<form method="post" class="row">{% csrf_token %}<input type="hidden" name="gateway" value="{{ confirm_gateway.id }}">
+  <a class="btn btn-secondary" href="{{ back.url }}">Cancel</a>
+  <button class="btn btn-danger" name="action" value="confirm-{{ gateway_operation }}">{% if gateway_operation == "rotate" %}Issue new code{% else %}Disconnect{% endif %}</button>
+</form>
+{% elif issued %}
+<section class="alert stack" aria-label="Connection code">
+  <strong>Connection code for {{ issued.name|default:"the new lab PC" }}</strong>
+  <p>Enter it on that computer when its lab PC setup asks for a connection code. It works once and expires {{ issued.expires_at|display_time }}.</p>
+  <p><code>{{ issued.credential }}</code></p>
+  <p><a class="btn btn-secondary" href="{{ back.url }}">Hide code</a></p>
+</section>
+{% elif connect %}
+{% if permissions.manage %}<p>Get a one-time code, then enter it when setting up that computer.</p>
+<form method="post" class="stack">{% csrf_token %}
+  <div class="field"><label for="f-pc-name">Lab PC name</label><input id="f-pc-name" name="name" maxlength="120" required aria-describedby="f-pc-name-hint"><small class="muted" id="f-pc-name-hint">For example, Main laboratory PC.</small></div>
+  <div><button class="btn" name="action" value="enroll">Get connection code</button></div>
+</form>{% else %}<p class="muted">Connecting a lab PC requires an operator with manage permission.</p>{% endif %}
+{% elif matches %}
+<p class="muted">Every analyzer test matched to a CARE test, including earlier versions. To change one, open the analyzer’s step 3.</p>
+{% if history %}<div class="table-wrap"><table><thead><tr><th scope="col">Analyzer</th><th scope="col">Direction</th><th scope="col">Analyzer test</th><th scope="col">CARE test result</th><th scope="col">Specimen · unit</th><th scope="col">Version</th></tr></thead>
+<tbody>{% for m in history %}<tr><th scope="row">{{ m.machine_name }}</th><td>{{ m.direction|status_label }}</td><td>{{ m.source_code }}</td><td>{{ m.definition_name }}</td><td>{{ m.specimen_type }} · {{ m.unit }}</td><td>v{{ m.version }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="muted">No analyzer test matches approved yet.</p>{% endif %}
+{% elif steps %}
+<nav aria-label="Setup steps"><ol class="tabs">{% for s in steps %}
+  <li>{% if s.url %}<a href="{{ s.url }}"{% if s.n == step %} aria-current="step"{% endif %}>{{ s.n }}. {{ s.label }}{% if s.done %} <span aria-hidden="true">✓</span><span class="sr-only"> (done)</span>{% endif %}</a>{% else %}<span>{{ s.n }}. {{ s.label }}</span>{% endif %}</li>{% endfor %}</ol></nav>
+{% if machine.profile_paused %}<p class="alert warning">Every {{ machine.profile|analyzer_model }} is paused. Resume the model under Holds by analyzer model in <a href="{{ back.url }}">Settings</a>.</p>{% endif %}
+<section class="stack" aria-labelledby="step-heading">
+  <h2 class="sr-only" id="step-heading">{{ step_name }}</h2>
+  {% if step == 1 %}{% include "standalone/console/setup_gateway.html" %}
+  {% elif step == 2 %}{% include "standalone/console/setup_analyzer.html" %}
+  {% elif step == 3 %}{% include "standalone/console/setup_tests.html" %}
+  {% elif step == 4 %}{% include "standalone/console/setup_sample.html" %}
+  {% else %}{% include "standalone/console/setup_live.html" %}{% endif %}
 </section>
 {% else %}
+<section class="stack" aria-labelledby="analyzers-heading">
+  <div><h2 id="analyzers-heading">Analyzers</h2><p class="muted">Open an analyzer to set it up, change its tests or check its connection.</p></div>
+  {% if analyzers %}<div class="table-wrap"><table><thead><tr><th scope="col">Analyzer</th><th scope="col">Model</th><th scope="col">Status</th><th scope="col">Next step</th></tr></thead>
+  <tbody>{% for a in analyzers %}<tr>
+    <th scope="row"><a href="{{ a.url }}">{{ a.name }}</a></th><td>{{ a.profile|analyzer_model }}</td>
+    <td><span class="badge {{ a.automation.state|status_tone }}">{{ a.automation.state|analyzer_state }}</span></td>
+    <td>{% if a.status == "draft" %}<a class="btn-link" href="{{ a.url }}">Continue: {{ a.next|lower }}<span class="sr-only"> ({{ a.name }})</span></a>{% else %}—{% endif %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="muted">No analyzers yet. Add one to start sending its results to CARE.</p>{% endif %}
+</section>
 <section class="stack" aria-labelledby="gateways-heading">
   <div class="section-head"><div><h2 id="gateways-heading">Lab PC connections</h2><p class="muted">Each lab PC runs a gateway that passes analyzer results to Lab Connect.</p></div>
-    {% if permissions.manage and not connect and not issued %}<a class="btn btn-secondary" href="{{ console_path }}?tab=settings&amp;connect=1">Connect another lab PC</a>{% endif %}</div>
+    {% if permissions.manage %}<a class="btn btn-secondary" href="{{ connect_url }}">Connect another lab PC</a>{% endif %}</div>
   {% if dashboard.gateways %}<div class="table-wrap"><table><thead><tr><th scope="col">Lab PC</th><th scope="col">Last contact</th><th scope="col">Status</th>{% if permissions.manage %}<th scope="col"><span class="sr-only">Actions</span></th>{% endif %}</tr></thead>
   <tbody>{% for g in dashboard.gateways %}<tr>
     <th scope="row">{{ g.name }}</th><td>{{ g.last_seen|display_time }}</td>
@@ -25,17 +66,9 @@
     </form></td>{% endif %}
   </tr>{% endfor %}</tbody></table></div>{% else %}<p class="muted">No lab PCs connected.</p>{% endif %}
 </section>
-{% if connect or issued %}
-<section class="card stack" aria-labelledby="connect-heading">
-  <h2 id="connect-heading">{% if connect %}Connect another lab PC{% else %}New connection code{% endif %}</h2>
-  {% if not issued %}<p>Get a one-time code, then enter it when setting up that computer.</p>{% endif %}
-  {% include "standalone/console/setup_enrol.html" with hide_url=console_path|add:"?tab=settings" %}
-  {% if not issued %}<p><a href="{{ console_path }}?tab=settings">Cancel</a></p>{% endif %}
-</section>
-{% endif %}
 {% if permissions.manage and holds %}
 <section class="stack" aria-labelledby="profiles-heading">
-  <div class="section-head"><div><h2 id="profiles-heading">Holds by analyzer model</h2><p class="muted">Pause every analyzer of one model at once, for example after a recall notice.</p></div></div>
+  <div><h2 id="profiles-heading">Holds by analyzer model</h2><p class="muted">Pause every analyzer of one model at once, for example after a recall notice.</p></div>
   <div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">Analyzers</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     <tbody>{% for h in holds %}<tr><th scope="row">{{ h.id|analyzer_model }}</th><td>{{ h.names|join:", " }}</td><td>{% if h.paused %}<span class="badge warning">Paused</span>{% else %}<span class="badge success">Running</span>{% endif %}</td>
       <td><form method="post" class="row-actions">{% csrf_token %}<input type="hidden" name="profile" value="{{ h.id }}"><input type="hidden" name="paused" value="{% if h.paused %}no{% else %}yes{% endif %}">
@@ -44,6 +77,10 @@
   </table></div>
 </section>
 {% endif %}
+<section class="stack" aria-labelledby="approved-heading">
+  <div class="section-head"><div><h2 id="approved-heading">Approved matches</h2><p class="muted">Which CARE test each analyzer test is matched to, with earlier versions.</p></div>
+    <a class="btn btn-secondary" href="{{ matches_url }}">View approved matches</a></div>
+</section>
 {% endif %}
 </div>
 {% endblock %}

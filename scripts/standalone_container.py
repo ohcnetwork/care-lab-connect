@@ -176,7 +176,7 @@ def smoke(directory):
         signed = json.loads(request(AUTH + "session/"))
         assert signed["authenticated"] and signed["facility_id"] == str(facility)
         dashboard = request(f"/facilities/{facility}")
-        assert b"Bench overview" in dashboard and b"Facility setup" in dashboard
+        assert b"Bench overview" in dashboard and b"Settings" in dashboard
         assert (
             cookies["labconnect_session"]["secure"]
             and cookies["labconnect_session"]["httponly"]

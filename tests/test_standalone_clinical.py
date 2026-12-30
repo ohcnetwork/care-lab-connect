@@ -1014,7 +1014,7 @@ class ComponentRoundTrip(SetupActivities, APITransactionTestCase):
             SourceAnalyte.objects.get(receipt=receipt).reason,
             "The CBC test changed in CARE (observations added: Plateletcrit; "
             "removed: GRAN, GRAN_PER, LYM, LYM_PER, MID, MID_PER). "
-            "Approve it again in Facility setup step 3.",
+            "Approve it again in Settings: open the analyzer, step 3.",
         )
         changed = Issue.objects.filter(code="activity_changed", open=True)
         self.assertEqual(changed.count(), 1)

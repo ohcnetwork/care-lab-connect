@@ -237,12 +237,12 @@ def activity_change(device, panel):
         reason = (
             f"The {binding.title} test changed in CARE "
             f"({f'observations {what}' if what else 'its observation details changed'}). "
-            "Approve it again in Facility setup step 3."
+            "Approve it again in Settings: open the analyzer, step 3."
         )
         # Hold reasons are stored in 240 characters.
         if len(reason) <= 240:
             return reason
-    return f"The {binding.title[:120]} test changed in CARE. Approve it again in Facility setup step 3."
+    return f"The {binding.title[:120]} test changed in CARE. Approve it again in Settings: open the analyzer, step 3."
 
 
 def activity_evidence(device, panel):
@@ -760,7 +760,7 @@ def approve(device, data, user):
                 "method": row["method"],
                 "specimen": assay["specimen"],
                 "mapping_ids": _mapping_ids(device, user, row, assay, effective),
-                # Shown in Facility setup next to the analyzer test; no CARE call needed later.
+                # Shown in Settings next to the analyzer test; no CARE call needed later.
                 "care": {
                     **{
                         k: row[k]
