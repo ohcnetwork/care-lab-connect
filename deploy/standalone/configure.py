@@ -36,13 +36,22 @@ def origin(label, raw):
         or not (parts.scheme == "https" or (local and parts.scheme == "http"))
     ):
         raise SetupError(
-            f"Enter the {label} HTTPS origin, including its host and optional port."
+            f"Enter the {label} address like https://care.example.org: starting with "
+            "https:// and with nothing after the name, not even /api."
         )
     try:
         _ = parts.port
     except ValueError:
         raise SetupError(f"Invalid port for {label}.") from None
     return f"{parts.scheme}://{parts.netloc}"
+
+
+def ask_origin(label):
+    while True:
+        try:
+            return origin(label, input(f"{label} address: "))
+        except SetupError as exc:
+            print(exc)
 
 
 def clean(value):
@@ -82,7 +91,7 @@ class Stock:
                 return json.load(response)
         except urllib.error.HTTPError as exc:
             raise SetupError(
-                f"CARE returned HTTP {exc.code} for {route}. Check the origin, credentials and facility role."
+                f"CARE returned HTTP {exc.code} for {route}. Check the CARE API address, and the service account’s username, password and role."
             ) from None
         except (OSError, ValueError) as exc:
             raise SetupError(
@@ -172,7 +181,7 @@ def write_private(destination, values):
         os.link(tmp.name, destination)
 
 
-def configure(destination):
+def configure(destination, url=None):
     if destination.exists() or destination.is_symlink():
         raise SetupError(
             "The destination already exists. Update the existing deployment file in place to keep its database and credentials."
@@ -181,9 +190,9 @@ def configure(destination):
         raise SetupError(
             "Choose an existing private directory for the configuration file."
         )
-    lab = origin("Lab Connect", input("Public Lab Connect URL: "))
-    care = origin("CARE API", input("CARE API origin: "))
-    web = origin("CARE staff website", input("CARE staff website: "))
+    lab = origin("Lab Connect", url) if url else ask_origin("Lab Connect")
+    care = ask_origin("CARE API")
+    web = ask_origin("CARE website")
     if urlsplit(lab).hostname == urlsplit(web).hostname:
         raise SetupError(
             "Use a separate hostname for the Lab Connect console and the CARE staff website."
@@ -247,9 +256,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "output", type=Path, help="new environment file in a private directory"
     )
+    parser.add_argument("--url", help="the Lab Connect address, instead of asking")
     args = parser.parse_args()
     try:
-        configure(args.output)
+        configure(args.output, args.url)
     except (SetupError, OSError, EOFError, KeyboardInterrupt) as exc:
         raise SystemExit(str(exc) or "Setup interrupted.") from None
     except (KeyError, TypeError, ValueError):

@@ -111,7 +111,7 @@ func status(service error, h *health, err error) (color.RGBA, string) {
 		if n := len(h.SilentDevices) - 1; n > 0 {
 			more = fmt.Sprintf(" (and %d more)", n)
 		}
-		return amber, fmt.Sprintf("no results from %s for %d min%s — check the middleware is open", s.Name, s.Minutes, more) + held
+		return amber, fmt.Sprintf("no results from %s for %d min%s — open the console to see what to check", s.Name, s.Minutes, more) + held
 	}
 	return green, "running" + held
 }

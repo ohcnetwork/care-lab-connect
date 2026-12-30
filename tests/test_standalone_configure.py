@@ -18,6 +18,8 @@ class GuidedSetupTest(TestCase):
                 "builtins.input",
                 side_effect=[
                     "https://lab.example",
+                    # A mistyped address is asked again, not a reason to start over.
+                    "https://api.example/api",
                     "https://api.example",
                     "https://care.example",
                     "test-user",

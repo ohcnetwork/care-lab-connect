@@ -34,9 +34,9 @@ func TestStatus(t *testing.T) {
 		{nil, parse(`{"care_reachable": true}`), nil, amber, "worker is not running"},
 		{nil, parse(`{"worker_running": true, "held_samples": 2}`), nil, amber, "CARE could not be reached · 2 samples held in Clinical review"},
 		{nil, parse(`{` + ok + `, "silent_devices": [{"name": "ADX Heme 340", "minutes": 42}]}`), nil, amber,
-			"no results from ADX Heme 340 for 42 min — check the middleware is open"},
+			"no results from ADX Heme 340 for 42 min — open the console to see what to check"},
 		{nil, parse(`{` + ok + `, "silent_devices": [{"name": "A", "minutes": 31}, {"name": "B", "minutes": 35}]}`), nil, amber,
-			"no results from A for 31 min (and 1 more) — check the middleware is open"},
+			"no results from A for 31 min (and 1 more) — open the console to see what to check"},
 	}
 	for _, c := range cases {
 		shade, reason := status(c.service, c.h, c.err)

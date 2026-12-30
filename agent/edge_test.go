@@ -487,6 +487,22 @@ func TestListenerReportsBlockedPortRefusedPeerAndTiming(t *testing.T) {
 	}
 	cancel()
 	<-done
+	// The refusal clears once the right address connects.
+	d.Connection.PeerIP = "127.0.0.1"
+	ctx, cancel = context.WithCancel(context.Background())
+	go func() { done <- a.listen(ctx, d) }()
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && a.stat("cbc").RefusedPeer != "" {
+		if c, e := net.Dial("tcp", d.Connection.Listen); e == nil {
+			c.Close()
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if h := a.stat("cbc"); h.RefusedPeer != "" {
+		t.Fatalf("old refusal still reported: %+v", h)
+	}
+	cancel()
+	<-done
 	if a.stat("cbc").Listening {
 		t.Fatal("listener still reported after stop")
 	}
