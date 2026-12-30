@@ -309,7 +309,7 @@ def _approve(api, machine, state):
     return api.redirect(message, machine=machine["id"])
 
 
-def _online(gateway):
+def gateway_online(gateway):
     """Heard from in the last two minutes; the gateway checks in every few seconds."""
     seen = timestamp(gateway["last_seen"])
     return bool(seen) and timezone.now() - seen < timedelta(minutes=2)
@@ -347,7 +347,7 @@ def _overview(dashboard, api):
         "connect_url": api.url(connect=1),
         "matches_url": api.url(matches=1),
         "holds": list(holds.values()),
-        "online": [str(g["id"]) for g in dashboard["gateways"] if _online(g)],
+        "online": [str(g["id"]) for g in dashboard["gateways"] if gateway_online(g)],
     }
 
 
@@ -359,7 +359,9 @@ def _analyzer_page(dashboard, api, params, catalog=True, step=None):
         else None
     )
     gateways = [
-        {**g, "online": _online(g)} for g in dashboard["gateways"] if not g["revoked"]
+        {**g, "online": gateway_online(g)}
+        for g in dashboard["gateways"]
+        if not g["revoked"]
     ]
     current = _step(machine) if machine else (2 if gateways else 1)
     if step is None:

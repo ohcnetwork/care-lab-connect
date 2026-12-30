@@ -1,11 +1,14 @@
 """Browser-form authentication, session-bound API dispatch, scope and replay behavior."""
 
+from datetime import timedelta
+from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import Client, RequestFactory, TestCase, override_settings
+from django.utils import timezone
 
 from standalone.console import ConsoleError, FacilityAPI
 from standalone.models import ActivityBinding, Audit, Device, Gateway
@@ -203,6 +206,50 @@ class ConsoleFormTests(TestCase):
         }.items():
             old = self.client.get(self.base + "?tab=" + tab)
             self.assertEqual(old["Location"], self.base + "?tab=" + moved)
+
+    def test_overview_names_connection_faults_and_links_to_the_fix(self):
+        self.login()
+        gateway = Gateway.objects.create(
+            tenant="console-test",
+            facility_id=FACILITY,
+            name="Lab PC",
+            last_seen=timezone.now(),
+        )
+        device = Device.objects.create(
+            gateway=gateway,
+            activity_revision=0,
+            name="Heme",
+            profile="adx-heme-340-v1",
+            mode="results",
+            capabilities=["results"],
+            status="bench_verified",
+            connection={"listen": "0.0.0.0:2575", "peer_ip": "192.0.2.1"},
+        )
+        fix = f"?tab=settings&amp;machine={device.pk}&amp;step=2"
+        blocked = {"last_error": "port_in_use"}
+        refused = {"refused_peer": "192.0.2.9"}
+        for telemetry, shown, hidden in (
+            (blocked, "Port blocked", "Address does not match"),
+            # The last error outlives its fault; a listening port is not blocked.
+            ({**blocked, "listening": True}, "Results are not going", "Port blocked"),
+            (refused, "A device at 192.0.2.9 tried", "Port blocked"),
+            ({**refused, "connected": True}, "Heme", "Address does not match"),
+        ):
+            Device.objects.filter(pk=device.pk).update(telemetry=telemetry)
+            page = self.client.get(self.base)
+            self.assertContains(page, shown)
+            self.assertNotContains(page, hidden)
+        Device.objects.filter(pk=device.pk).update(telemetry=blocked)
+        self.assertContains(self.client.get(self.base), fix)
+        Gateway.objects.filter(pk=gateway.pk).update(
+            last_seen=timezone.now() - timedelta(hours=1)
+        )
+        page = self.client.get(self.base)
+        self.assertContains(page, "Lab PC not responding")
+        self.assertNotContains(page, "Port blocked")
+        with patch("standalone.console_overview.worker_running", return_value=True):
+            page = self.client.get(self.base)
+        self.assertNotContains(page, "Results are not going to CARE")
 
     def test_internal_dispatch_still_requires_origin_session_csrf_and_scope(self):
         self.login()

@@ -4,6 +4,7 @@ from django.conf import settings
 from rest_framework.response import Response
 
 from . import activity_config, clinical
+from .clinical_models import SourceAnalyte
 from .http import operation
 from .models import Assignment, Device, Gateway, Issue, Mapping, Receipt, care_specimens
 from .operators import permissions, tenant
@@ -113,9 +114,15 @@ def receipt_rows(receipts):
         .filter(status="commissioning")
         .exclude(pk__in=[r.pk for r in recent])
     )
+    samples = dict(
+        SourceAnalyte.objects.filter(receipt__in=recent).values_list(
+            "receipt_id", "run__accession"
+        )
+    )
     for r in recent:
         rec = {
             "id": r.id,
+            "accession": samples.get(r.id),
             "device_id": r.device_id,
             "status": r.status,
             "received_at": r.received_at,

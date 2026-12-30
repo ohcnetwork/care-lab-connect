@@ -106,17 +106,19 @@ def display_time(value):
     return when.strftime("%d %b %Y, %H:%M %Z") if when else "—"
 
 
-def elapsed(when, now):
+@register.filter
+def ago(value):
+    when = timestamp(value)
     if when is None:
         return "—"
-    minutes = int((now - when).total_seconds() // 60)
+    minutes = int((timezone.now() - when).total_seconds() // 60)
     if minutes < 1:
         return "Just now"
     if minutes < 60:
-        return f"{minutes} min"
+        return f"{minutes} min ago"
     if minutes < 1440:
-        return f"{minutes // 60} hr"
-    return f"{minutes // 1440} d"
+        return f"{minutes // 60} hr ago"
+    return f"{minutes // 1440} d ago"
 
 
 CARE_PAGES = {

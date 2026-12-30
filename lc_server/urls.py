@@ -1,5 +1,4 @@
 from django.conf import settings
-from django.db import connection
 from django.db.models import Max
 from django.http import JsonResponse
 from django.urls import include, path
@@ -9,7 +8,7 @@ from standalone import console
 from standalone.clinical_views import held
 from standalone.models import Device, Issue
 from standalone.services import silent_minutes
-from standalone.tasks import WORKER_NAME
+from standalone.tasks import worker_running
 
 
 @require_safe
@@ -19,13 +18,6 @@ def health(request):
 
 @require_safe
 def status(request):
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name = %s"
-            " AND state_change > now() - interval '1 minute')",
-            [WORKER_NAME],
-        )
-        worker = cursor.fetchone()[0]
     facility = settings.LABCONNECT_FACILITY_ID
     devices = Device.objects.filter(
         gateway__tenant=settings.LABCONNECT_TENANT,
@@ -39,7 +31,7 @@ def status(request):
     ]
     return JsonResponse(
         {
-            "worker_running": worker,
+            "worker_running": worker_running(),
             "care_reachable": not Issue.objects.filter(
                 code="work_sync_failed",
                 open=True,

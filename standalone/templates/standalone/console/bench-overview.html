@@ -3,60 +3,37 @@
 {% block actions %}<a class="btn btn-secondary" href="{{ console_path }}">Refresh</a>{% endblock %}
 {% block content %}
 <div class="stack">
-  <dl class="metrics" aria-label="Bench summary">
-    <div><dt>Analyzers</dt><dd>{{ instruments|length }}</dd></div>
-    <div><dt>Items waiting</dt><dd>{{ pending_count }}</dd></div>
-    <div><dt>Oldest waiting</dt><dd>{{ oldest_pending }}</dd></div>
-    <div><dt>Problems to review</dt><dd>{{ open_issues|length }}</dd></div>
-  </dl>
-  <section class="stack" aria-labelledby="automatic">
-    <div class="section-head"><h2 id="automatic">Automatic operation</h2>
-      {% if permissions.approve %}<a class="btn btn-secondary btn-small" href="?tab=settings">Set up analyzers</a>{% endif %}
-    </div>
-    {% if instruments %}
-    <div class="table-wrap"><table class="stack-narrow" aria-labelledby="automatic">
-      <thead><tr><th scope="col">Analyzer</th><th scope="col">CARE tests</th><th scope="col">Workflow</th><th scope="col">Status</th><th scope="col">Last full sync with CARE</th></tr></thead>
-      <tbody>{% for d in instruments %}<tr>
-        <th scope="row">{{ d.name }}</th>
-        <td data-label="CARE tests">{% for a in d.activities %}{{ a.title|default:a.slug }}{% if not forloop.last %}, {% endif %}{% empty %}None selected{% endfor %}</td>
-        <td data-label="Workflow">{{ d.mode|status_label }}</td>
-        <td data-label="Status"><div><span class="badge {{ d.automation.state|status_tone }}">{{ d.automation.state|analyzer_state }}</span>{% if d.open_issues %}<small>{{ d.open_issues }} open problem{{ d.open_issues|pluralize }}</small>{% endif %}</div></td>
-        <td data-label="Last full sync with CARE">{% if "push" not in d.capabilities and "query" not in d.capabilities %}Not needed: results are matched as they arrive{% elif d.automation.last_full_sync_at %}{{ d.automation.last_full_sync_at|display_time }}{% else %}No completed sync{% endif %}</td>
-      </tr>{% endfor %}</tbody>
-    </table></div>
-    {% else %}
-    <p class="empty">Add an analyzer in <a href="?tab=settings">Settings</a> to start automatic work.</p>
-    {% endif %}
-  </section>
-  <section class="stack" aria-labelledby="instruments-heading">
-    <div class="section-head"><h2 id="instruments-heading">Analyzers</h2></div>
-    {% if instruments %}<div class="table-wrap"><table class="stack-narrow" aria-labelledby="instruments-heading">
-      <thead><tr><th scope="col">Analyzer</th><th scope="col">Verified</th><th scope="col">Connection</th><th scope="col">Last result received</th><th scope="col">Waiting</th></tr></thead>
-      <tbody>{% for d in instruments %}<tr>
-        <th scope="row">{{ d.name }}<small>{{ d.profile|analyzer_model }}</small></th>
-        <td data-label="Verified"><div>{% if d.paused %}<span class="badge warning">Paused</span>{% else %}<span class="badge {{ d.status|status_tone }}">{{ d.status|status_label }}</span>{% endif %}</div></td>
-        <td data-label="Connection"><div>{{ d.connected|yesno:"Last reported connected,Last reported disconnected,Analyzer status not reported" }}<small>Lab PC last seen · {{ d.gateway_seen|display_time }}</small><small>Last analyzer message · {{ d.telemetry.last_message_at|display_time }}</small>
-          {% if d.telemetry.last_error %}<small>{{ d.telemetry.last_error|status_label }}</small>{% endif %}</div></td>
-        <td data-label="Last result received"><div>{{ d.last_receipt|display_time }}{% if d.silent_minutes is not None %}<span class="badge warning">No results for {{ d.silent_minutes }} min</span><small>Check the middleware is open.</small>{% endif %}</div></td><td data-label="Waiting">{{ d.queue_depth }}</td>
-      </tr>{% endfor %}</tbody>
-    </table></div>{% else %}<p class="empty">No analyzers have been assigned to this facility.</p>{% endif %}
-  </section>
+  {% if worker_stopped %}<div class="alert danger" role="alert"><strong>Results are not going to CARE</strong><p>The part of Lab Connect that sends results has stopped. Results from analyzers are kept and will be sent once it runs again. Restart the computer that runs Lab Connect and sign in to Windows. If this message is still here after 10 minutes, call support.</p></div>{% endif %}
   <section class="stack" aria-labelledby="exceptions-heading">
-    <div class="section-head"><h2 id="exceptions-heading">Problems needing review</h2></div>
-    {% if open_issues %}<div class="table-wrap"><table aria-labelledby="exceptions-heading">
-      <thead><tr><th scope="col">Analyzer</th><th scope="col">Problem</th><th scope="col">Next step</th></tr></thead>
+    <h2 id="exceptions-heading">Problems to fix</h2>
+    {% if open_issues %}<div class="table-wrap"><table class="stack-narrow" aria-labelledby="exceptions-heading">
+      <thead><tr><th scope="col">Analyzer</th><th scope="col">Problem</th><th scope="col">What to do</th></tr></thead>
       <tbody>{% for issue in open_issues %}<tr>
         <th scope="row">{{ issue.instrument }}</th>
-        <td><strong>{{ issue.code|status_label }}</strong>{% if issue.detail %}<small>{{ issue.detail }}</small>{% endif %}</td>
-        <td>{% if permissions.review %}<a class="btn-link" href="{% if issue.code == 'clinical_review' %}?tab=clinical-review{% else %}?tab=worklist&amp;issue={{ issue.id|urlencode }}#issue-resolution{% endif %}">Review<span class="sr-only">: {{ issue.code|status_label }} on {{ issue.instrument }}</span></a>{% else %}Needs a reviewer{% endif %}</td>
+        <td data-label="Problem"><div><strong>{{ issue.problem }}</strong>{% if issue.detail %}<small>{{ issue.detail }}</small>{% endif %}</div></td>
+        <td data-label="What to do">{% if issue.url %}<a class="btn-link" href="{{ issue.url }}">{{ issue.next }}<span class="sr-only"> for {{ issue.instrument }}</span></a>
+          {% elif permissions.review %}<a class="btn-link" href="{% if issue.code == 'clinical_review' %}?tab=clinical-review{% else %}?tab=worklist&amp;issue={{ issue.id|urlencode }}#issue-resolution{% endif %}">Review<span class="sr-only">: {{ issue.problem }} on {{ issue.instrument }}</span></a>{% else %}Needs a reviewer{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="empty">No open problems.</p>{% endif %}
   </section>
+  <section class="stack" aria-labelledby="instruments-heading">
+    <h2 id="instruments-heading">Analyzers</h2>
+    {% if instruments %}<div class="table-wrap"><table class="stack-narrow" aria-labelledby="instruments-heading">
+      <thead><tr><th scope="col">Analyzer</th><th scope="col">Status</th><th scope="col">Lab PC last seen</th><th scope="col">Last result</th><th scope="col">Waiting to be sent</th></tr></thead>
+      <tbody>{% for d in instruments %}<tr>
+        <th scope="row"><a href="{{ d.url }}">{{ d.name }}</a><small>{{ d.profile|analyzer_model }}</small></th>
+        <td data-label="Status"><div><span class="badge {{ d.automation.state|status_tone }}">{{ d.automation.state|analyzer_state }}</span>{% if d.takes_orders %}<small>{% if d.automation.last_full_sync_at %}Orders synced with CARE {{ d.automation.last_full_sync_at|ago }}{% else %}Orders not synced with CARE yet{% endif %}</small>{% endif %}</div></td>
+        <td data-label="Lab PC last seen">{{ d.gateway_seen|ago }}</td>
+        <td data-label="Last result">{{ d.last_receipt|ago }}</td>
+        <td data-label="Waiting to be sent"><div>{{ d.queue_depth }}{% if d.oldest_pending %}<small>Oldest from {{ d.oldest_pending|ago }}</small>{% endif %}</div></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="empty">Add an analyzer in <a href="?tab=settings">Settings</a> to start sending its results to CARE.</p>{% endif %}
+  </section>
   <section class="stack" aria-labelledby="receipts-heading">
-    <div class="section-head"><h2 id="receipts-heading">Recent messages from analyzers</h2></div>
+    <h2 id="receipts-heading">Recent messages from analyzers</h2>
     {% if recent_receipts %}<div class="table-wrap"><table aria-labelledby="receipts-heading">
-      <thead><tr><th scope="col">Analyzer</th><th scope="col">Message ID</th><th scope="col">Received</th><th scope="col">Status</th></tr></thead>
-      <tbody>{% for r in recent_receipts %}<tr><th scope="row">{{ r.instrument }}</th><td class="mono">{{ r.id }}</td><td>{{ r.received_at|display_time }}</td><td><span class="badge {{ r.status|status_tone }}">{{ r.status|status_label }}</span></td></tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">Analyzer</th><th scope="col">Sample ID</th><th scope="col">Received</th><th scope="col">Status</th></tr></thead>
+      <tbody>{% for r in recent_receipts %}<tr><th scope="row">{{ r.instrument }}</th><td>{{ r.accession|default:"—" }}</td><td>{{ r.received_at|display_time }}</td><td><span class="badge {{ r.status|status_tone }}">{{ r.status|status_label }}</span></td></tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="empty">No messages received from analyzers yet.</p>{% endif %}
   </section>
 </div>

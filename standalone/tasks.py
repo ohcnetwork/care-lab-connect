@@ -4,6 +4,7 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import connection
 from django.db.models import Q
 from django.utils import timezone
 
@@ -27,6 +28,16 @@ def _failed(what, exc):
 
 # The console reads this worker's last database activity as its heartbeat.
 WORKER_NAME = "labconnect-worker"
+
+
+def worker_running():
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name = %s"
+            " AND state_change > now() - interval '1 minute')",
+            [WORKER_NAME],
+        )
+        return cursor.fetchone()[0]
 
 
 def reconcile():
