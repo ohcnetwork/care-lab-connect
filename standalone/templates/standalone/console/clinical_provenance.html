@@ -5,12 +5,12 @@
     <table>
       <thead><tr><th scope="col">Analyzer test and run</th><th scope="col">Analyzer value</th><th scope="col">Reference range and flag</th><th scope="col">Analyzer result status</th><th scope="col">Analyzer time and time received</th><th scope="col">Analyzer model and test match</th></tr></thead>
       <tbody>{% for r in provenance_rows %}
-        <tr><td><strong>{{ r.source.code }}</strong><div class="muted">Run {{ r.run_id }}</div></td>
-          <td>{{ r.source.comparator }}{{ r.source.value|default:"Missing" }} {{ r.source.unit }}</td>
-          <td>{{ r.source.reference_range|default:"—" }} · {{ r.source.flags|default:"—" }}</td>
-          <td>{{ r.source_status }}</td>
-          <td>{{ r.source.instrument_time|display_time }}<div class="muted">Received {{ r.received_at|display_time }}</div></td>
-          <td>{{ r.profile|analyzer_model }}<div class="muted">Order v{{ r.version }}{% if r.mapping_version %} · Test match v{{ r.mapping_version }}{% endif %}</div></td>
+        <tr><th scope="row">{{ r.source.code }}<small>Run {{ r.run_id }}</small></th>
+          <td data-label="Analyzer value">{{ r.source.comparator }}{{ r.source.value|default:"Missing" }} {{ r.source.unit }}</td>
+          <td data-label="Reference range and flag">{{ r.source.reference_range|default:"—" }} · {{ r.source.flags|default:"—" }}</td>
+          <td data-label="Analyzer result status">{{ r.source_status }}</td>
+          <td data-label="Analyzer time and time received"><div>{{ r.source.instrument_time|display_time }}<div class="muted">Received {{ r.received_at|display_time }}</div></div></td>
+          <td data-label="Analyzer model and test match"><div>{{ r.profile|analyzer_model }}<div class="muted">Order v{{ r.version }}{% if r.mapping_version %} · Test match v{{ r.mapping_version }}{% endif %}</div></div></td>
         </tr>
       {% empty %}<tr><td colspan="6" class="muted">No analyzer results recorded for this report.</td></tr>{% endfor %}</tbody>
     </table>

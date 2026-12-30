@@ -774,7 +774,10 @@ def _mapping_page(dashboard, api):
                     str(row["definition_id"]), "CARE test not found"
                 ),
             }
-            for row in dashboard["mappings"]
+            for row in sorted(
+                dashboard["mappings"],
+                key=lambda m: devices.get(str(m["device_id"])) or "",
+            )
         ],
     }
 

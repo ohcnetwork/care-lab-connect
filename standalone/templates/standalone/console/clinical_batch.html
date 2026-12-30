@@ -3,7 +3,7 @@
   <div class="section-head"><h2 id="batch-heading">Decision for {{ batch|length }} selected test{{ batch|length|pluralize }}</h2><a href="{{ section_url }}">Close</a></div>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Selected results"><table>
     <thead><tr><th scope="col">Test</th><th scope="col">Proposed analyzer result</th><th scope="col">Original CARE result</th><th scope="col">Why it is on hold</th></tr></thead>
-    <tbody>{% for c in batch %}<tr><th scope="row">{{ c.code }}</th><td>{{ c.proposed_value }} {{ c.source.unit }}</td><td>{% if c.original_value %}{{ c.original_value.value }} {{ c.original_value.unit.code }}{% else %}None recorded{% endif %}</td><td>{{ c.reason }}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for c in batch %}<tr><th scope="row">{{ c.code }}</th><td data-label="Proposed analyzer result">{{ c.proposed_value }} {{ c.source.unit }}</td><td data-label="Original CARE result">{% if c.original_value %}{{ c.original_value.value }} {{ c.original_value.unit.code }}{% else %}None recorded{% endif %}</td><td class="wide" data-label="Why it is on hold">{{ c.reason }}</td></tr>{% endfor %}</tbody>
   </table></div>
   <form class="stack" method="post" action="{{ section_url }}">{% csrf_token %}
     <input type="hidden" name="action" value="batch-decision">

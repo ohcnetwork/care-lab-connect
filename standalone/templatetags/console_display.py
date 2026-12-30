@@ -135,7 +135,8 @@ def timestamp(value):
 @register.filter
 def display_time(value):
     when = timestamp(value)
-    return when.strftime("%d %b %Y, %H:%M %Z") if when else "—"
+    # Non-breaking spaces: a narrow column breaks only between date and time.
+    return when.strftime("%d\u00a0%b\u00a0%Y, %H:%M\u00a0%Z") if when else "—"
 
 
 @register.filter

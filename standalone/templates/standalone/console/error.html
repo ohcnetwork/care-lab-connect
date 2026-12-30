@@ -1,6 +1,6 @@
 {% extends "standalone/console/base.html" %}
 {% block content %}
-<section class="card access-error">
+<section class="card stack access-error">
   {% if not tabs %}<h1>{{ title|default:"Page unavailable" }}</h1>{% endif %}
   <p class="alert danger" role="alert">{{ error }}</p>
   <a href="/">Return to Lab Connect</a>

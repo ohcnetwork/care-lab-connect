@@ -34,6 +34,8 @@ class TimeZoneTest(SimpleTestCase):
     @override_settings(TIME_ZONE="Asia/Kolkata")
     def test_console_shows_lab_time(self):
         when = datetime(2026, 1, 5, 8, 35, tzinfo=UTC)
-        self.assertEqual(display_time(when), "05 Jan 2026, 14:05 IST")
-        self.assertEqual(display_time(when.isoformat()), "05 Jan 2026, 14:05 IST")
+        self.assertEqual(display_time(when), "05\u00a0Jan\u00a02026, 14:05\u00a0IST")
+        self.assertEqual(
+            display_time(when.isoformat()), "05\u00a0Jan\u00a02026, 14:05\u00a0IST"
+        )
         self.assertEqual(display_time(None), "—")

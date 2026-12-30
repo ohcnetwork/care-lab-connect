@@ -15,9 +15,9 @@
     <div><button class="btn" name="action" value="review-requirements">Next: match tests</button></div>
   </form>
 {% endif %}
-{% if received_unmatched or matched_unreceived %}<section class="card stack" aria-labelledby="seen-heading">
+{% if received_unmatched and not plan or matched_unreceived %}<section class="card stack" aria-labelledby="seen-heading">
   <h3 id="seen-heading">What the analyzer sent in the last 14 days</h3>
-    {% if received_unmatched %}<p><strong>Received but not matched or ignored:</strong> {{ received_unmatched|join:", " }}<br><small class="muted">Match each to a CARE test, or tick Ignore when matching. Until then these results wait in Clinical review.</small></p>{% endif %}
+    {% if received_unmatched and not plan %}<p><strong>Received but not matched or ignored:</strong> {{ received_unmatched|join:", " }}<br><small class="muted">Match each to a CARE test, or tick Ignore when matching. Until then these results wait in Clinical review.</small></p>{% endif %}
     {% if matched_unreceived %}<div><strong>Matched but not received yet</strong> <small class="muted">Check the analyzer runs these and sends them, or set them to Not from this machine.</small>
       <ul>{% for m in matched_unreceived %}<li><strong>{{ m.code }}</strong> · {% for e in m.expects %}{% include "standalone/console/setup_expects.html" %}{% if not forloop.last %}; {% endif %}{% endfor %}</li>{% endfor %}</ul></div>{% endif %}
 </section>{% endif %}

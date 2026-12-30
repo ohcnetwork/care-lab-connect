@@ -90,8 +90,14 @@ class SetupConfirmationTests(TestCase):
             )
         with patch("standalone.clinical.list_definitions", return_value=[definition]):
             page = self.browser.get(f"/facilities/{FACILITY}?tab=settings&matches=1")
-        self.assertContains(page, "<td>White cells</td>", html=True)
-        self.assertContains(page, "<td>CARE test not found</td>", html=True)
+        self.assertContains(
+            page, '<td data-label="CARE test result">White cells</td>', html=True
+        )
+        self.assertContains(
+            page,
+            '<td data-label="CARE test result">CARE test not found</td>',
+            html=True,
+        )
 
     def test_revoked_gateway_allows_only_confirmed_release(self):
         self.machine.gateway.revoked = True
