@@ -29,7 +29,7 @@
   <div class="section-head"><h3 id="results-heading">Results from the test sample</h3><span class="muted">{% with n=machine.commissioning.receipt_ids|length|default:1 %}From {{ n }} sample{{ n|pluralize }}{% endwith %}</span></div>
   <p class="muted">Compare these with the analyzer’s printout, and check that each one goes to the right CARE test. Checking another sample adds the tests it covers; a repeat replaces earlier values.</p>
   <div class="table-wrap"><table><thead><tr><th scope="col">Analyzer test</th><th scope="col">Specimen</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Matched to CARE</th></tr></thead>
-  <tbody>{% for o in machine.commissioning.analytes %}<tr><th scope="row">{{ o.code }}</th><td>{{ o.source_specimen }}</td><td>{{ o.value }}</td><td>{{ o.unit }}</td><td>{% if o.care_tests %}{{ o.care_tests|join:", " }}{% else %}<span class="badge warning">Not matched</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  <tbody>{% for o in machine.commissioning.analytes %}<tr><th scope="row">{{ o.code }}</th><td data-label="Specimen">{{ o.source_specimen }}</td><td data-label="Value">{{ o.value }}</td><td data-label="Unit">{{ o.unit }}</td><td class="wide" data-label="Matched to CARE">{% if o.care_tests %}{{ o.care_tests|join:", " }}{% else %}<span class="badge warning">Not matched</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 </section>
 {% endif %}
 {% if machine.commissioning.complete or machine.status != "draft" %}<div><a class="btn" href="{{ next_url }}">Continue</a></div>{% endif %}

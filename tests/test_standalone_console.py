@@ -205,7 +205,7 @@ class ConsoleFormTests(TestCase):
             connection={"transport": "mllp", "listen": "127.0.0.1:2575"},
         )
         machine = flow + f"&machine={device.pk}"
-        self.assertContains(self.client.get(flow), "Continue: check test names")
+        self.assertContains(self.client.get(flow), "Check test names and units<span")
         self.assertEqual(self.client.get(machine).context["step"], 3)
         ActivityBinding.objects.create(
             device=device,
