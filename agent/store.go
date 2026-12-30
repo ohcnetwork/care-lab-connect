@@ -270,6 +270,7 @@ type heartbeat struct {
 	Listening     bool       `json:"listening"`
 	RefusedPeer   string     `json:"refused_peer,omitempty"`
 	MaxResponseMS int        `json:"max_response_ms,omitempty"`
+	Program       string     `json:"program,omitempty"`
 }
 
 func (s *store) fillQueue(h map[string]*heartbeat) error {

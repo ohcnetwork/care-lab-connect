@@ -23,7 +23,7 @@
           <dt>Signed off by</dt><dd>{{ username }} · {{ today }}</dd>
           {% for d in direction_fields %}<dt>{{ d.label }}</dt><dd>{% if d.max_ms %}Slowest reply: {{ d.max_ms }} ms (measured on the lab PC){% endif %}{% if d.max_ms and d.trace %} · {% endif %}{% if d.trace %}record taken from the test samples{% endif %}</dd>{% endfor %}
         </dl>
-        {% for d in direction_fields %}{% if not d.max_ms or not d.trace %}<div class="row">
+        {% for d in direction_fields %}{% if not d.max_ms or not d.trace %}<div class="stack">
           {% if not d.max_ms %}<div class="field"><label for="ms-{{ d.name }}">{{ d.label }}: slowest reply time (milliseconds)</label><input type="number" id="ms-{{ d.name }}" name="max_ms_{{ d.name }}" min="1" required aria-describedby="ms-{{ d.name }}-hint"><small class="muted" id="ms-{{ d.name }}-hint">{% if d.name != "push" and machine_profile.transport == "tcp-mllp" %}The lab PC measures this. Send one more sample from the analyzer, then reload this page and it is filled in.{% else %}Copy it from the sign-off sheet. If it is not there, ask Lab Connect support; do not guess.{% endif %}</small></div>{% endif %}
           {% if not d.trace %}<div class="field"><label for="trace-{{ d.name }}">{{ d.label }}: fingerprint of the signed test record</label><input id="trace-{{ d.name }}" name="trace_{{ d.name }}" pattern="[0-9a-f]{64}" required aria-describedby="trace-{{ d.name }}-hint"><small class="muted" id="trace-{{ d.name }}-hint">64 letters and digits, printed on the bench sign-off record.</small></div>{% endif %}
         </div>{% endif %}{% endfor %}

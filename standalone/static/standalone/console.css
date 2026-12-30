@@ -40,7 +40,8 @@ a:hover { color: var(--primary-hover); }
 .stack { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-content: start; }
 .row, .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .row-actions { gap: .25rem 1rem; }
-.row > .field { flex: 1 1 10rem; max-width: 18rem; }
+/* Two fields and their gap add up to one full-width field, so the right edges line up. */
+.row > .field { flex: 1 1 10rem; max-width: 17.5rem; }
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .5rem 1rem; }
 form > section + * { margin-top: .75rem; }
 .card { min-width: 0; padding: 1rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -125,7 +126,7 @@ select { appearance: none; padding-right: 2.1rem; text-overflow: ellipsis; backg
 input[type=checkbox] { accent-color: var(--primary); width: 1rem; height: 1rem; margin: 0 .25rem 0 0; vertical-align: -.125rem; }
 label:has(> input[type=checkbox]) { padding-left: 1.25rem; text-indent: -1.25rem; }
 /* Top-align fields so a hint under one doesn't lift its label; buttons still sit on the input line. */
-.row:has(> .field) { align-items: flex-start; }
+.row:has(> .field) { align-items: flex-start; gap: 1rem; }
 .row:has(> .field) > :not(.field) { margin-top: calc(1.5em + .375rem); }
 details > summary { cursor: pointer; font-weight: 600; }
 details[open] > summary { margin-bottom: .75rem; }

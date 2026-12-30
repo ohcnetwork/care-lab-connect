@@ -27,6 +27,7 @@ type health struct {
 		Name    string `json:"name"`
 		Minutes int    `json:"minutes"`
 	} `json:"silent_devices"`
+	ClosedPrograms []string `json:"closed_programs"`
 }
 
 // CARE logo mark from ohcnetwork/care_fe public/images/care_logo_mark.svg (MIT), cropped and rendered at each size.
@@ -105,15 +106,20 @@ func status(service error, h *health, err error) (color.RGBA, string) {
 		return amber, "worker is not running" + held
 	case !h.CareReachable:
 		return amber, "CARE could not be reached" + held
+	case len(h.ClosedPrograms) > 0:
+		return amber, fmt.Sprintf("the analyzer company's program for %s%s is not open", h.ClosedPrograms[0], more(len(h.ClosedPrograms))) + held
 	case len(h.SilentDevices) > 0:
 		s := h.SilentDevices[0]
-		more := ""
-		if n := len(h.SilentDevices) - 1; n > 0 {
-			more = fmt.Sprintf(" (and %d more)", n)
-		}
-		return amber, fmt.Sprintf("no results from %s for %d min%s — open the console to see what to check", s.Name, s.Minutes, more) + held
+		return amber, fmt.Sprintf("no results from %s for %d min%s — open the console to see what to check", s.Name, s.Minutes, more(len(h.SilentDevices))) + held
 	}
 	return green, "running" + held
+}
+
+func more(total int) string {
+	if total < 2 {
+		return ""
+	}
+	return fmt.Sprintf(" (and %d more)", total-1)
 }
 
 // icon draws a status dot on the CARE logo at 16 and 32 px and packs both PNGs into an ICO, which Windows accepts.

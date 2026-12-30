@@ -320,6 +320,14 @@
                   "nullable": true,
                   "type": "string"
                 },
+                "program": {
+                  "enum": [
+                    "running",
+                    "closed",
+                    "missing"
+                  ],
+                  "type": "string"
+                },
                 "queue_depth": {
                   "minimum": 0,
                   "type": "integer"
@@ -6059,6 +6067,7 @@
               "application/json": {
                 "example": {
                   "care_reachable": true,
+                  "closed_programs": [],
                   "held_samples": 0,
                   "worker_running": true
                 },
@@ -6066,6 +6075,12 @@
                   "properties": {
                     "care_reachable": {
                       "type": "boolean"
+                    },
+                    "closed_programs": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
                     },
                     "held_samples": {
                       "type": "integer"

@@ -6,18 +6,20 @@
     {% elif c.transport != "astm-serial" %}<span class="row">{% if t.listening %}<span class="badge success">Ready on port {{ lis_port }}</span>{% elif t.last_error == "port_in_use" %}<span class="badge danger">Port blocked</span>{% elif t.last_error == "listen_failed" %}<span class="badge danger">Wrong listen address</span>{% else %}<span class="badge warning">Not listening yet</span>{% endif %}
       {% if t.connected %}<span class="badge success">Analyzer connected</span>{% else %}<span class="badge">Waiting for the analyzer</span>{% endif %}</span>{% endif %}</div>
   {% if c.transport != "astm-serial" %}
-    <dl class="facts"><dt>Analyzer IP</dt><dd>{{ c.peer_ip }}</dd><dt>Last message</dt><dd>{{ t.last_message_at|display_time|default:"None yet" }}</dd></dl>
+    <dl class="facts"><dt>Analyzer IP</dt><dd>{{ c.peer_ip }}</dd><dt>Last message</dt><dd>{{ t.last_message_at|display_time|default:"None yet" }}</dd>
+      {% if c.program %}<dt>Program</dt><dd>{{ c.program }}{% if lab_pc_online %}<br><small class="muted">{% if t.program == "running" %}Open{% elif t.program == "closed" %}Closed. Open it on the lab PC.{% elif t.program == "missing" %}Not found on the lab PC. Check the path.{% else %}Not checked yet. If this stays for more than a minute, update the gateway on the lab PC.{% endif %}</small>{% endif %}</dd>{% endif %}</dl>
     {% if t.last_error == "port_in_use" and not t.listening %}<div class="alert" role="alert"><strong>Port {{ lis_port }} is in use by another program on the lab PC.</strong><p>This is often the vendor’s own LIS software. Close that program. If the lab still needs it, change the port here and set the same port on the analyzer. On Windows, run 2-setup again and enter the new port when it asks, so the firewall lets the analyzer in.</p></div>
     {% elif t.last_error == "listen_failed" and not t.listening %}<div class="alert" role="alert"><strong>The lab PC can’t listen on {{ c.listen }}.</strong><p>That address does not belong to the lab PC. Change the part before the colon to 0.0.0.0. The analyzer’s own address goes in Analyzer IP.</p></div>{% endif %}
     {% if t.refused_peer and t.refused_peer != c.peer_ip %}<div class="alert" role="alert"><strong>Refused a connection from {{ t.refused_peer }}.</strong><p>This analyzer is set to {{ c.peer_ip }}. Analyzers often send from a different address than their screen shows. If you just sent a result from {{ machine.name }}, press the button. If not, another device tried to connect: leave this as it is.</p>
       {% if permissions.manage %}<form method="post">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="step" value="{{ step }}"><input type="hidden" name="peer_ip" value="{{ t.refused_peer }}"><button class="btn" name="action" value="edit-connection">Use {{ t.refused_peer }}</button></form>{% endif %}
     </div>{% endif %}
-    {% if permissions.manage and auto_refresh %}<p class="muted">To change the port or analyzer address, go to <a href="{{ console_path }}?tab=settings&amp;machine={{ machine.id }}&amp;step=2">Choose the analyzer</a>.</p>
-    {% elif permissions.manage %}<details><summary>Change port or analyzer address</summary>
-      <form method="post" class="row">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="step" value="{{ step }}">
-        <label class="field">Listen on (address:port)<input name="listen" value="{{ c.listen }}" required></label>
-        <label class="field">Analyzer IP<input name="peer_ip" value="{{ c.peer_ip }}" required></label>
-        <button class="btn btn-secondary" name="action" value="edit-connection">Save connection</button>
+    {% if permissions.manage and auto_refresh %}<p class="muted">To change the port, analyzer address or program, go to <a href="{{ console_path }}?tab=settings&amp;machine={{ machine.id }}&amp;step=2">Choose the analyzer</a>.</p>
+    {% elif permissions.manage %}<details><summary>Change port, analyzer address or program</summary>
+      <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="machine" value="{{ machine.id }}"><input type="hidden" name="step" value="{{ step }}">
+        <div class="row"><label class="field">Listen on (address:port)<input name="listen" value="{{ c.listen }}" required></label>
+        <label class="field">Analyzer IP<input name="peer_ip" value="{{ c.peer_ip }}" required></label></div>
+        <label class="field">Analyzer company’s program (optional)<input name="program" value="{{ c.program }}" maxlength="255" autocomplete="off" placeholder="C:\AutoChem\AutoChem.exe"></label>
+        <div><button class="btn btn-secondary" name="action" value="edit-connection">Save connection</button></div>
       </form></details>{% endif %}
   {% else %}<p class="muted">Serial port {{ c.port }}{% if t.connected %} · analyzer connected{% endif %}</p>{% endif %}
 </section>

@@ -161,6 +161,7 @@ class ClinicalConsoleTests(TestCase):
                 "care_reachable": False,
                 "held_samples": 2,
                 "silent_devices": [],
+                "closed_programs": [],
             },
         )
         self.assertNotIn(b"SAMPLE-PRIVATE", status.content)

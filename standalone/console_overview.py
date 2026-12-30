@@ -36,6 +36,10 @@ def _faults(dashboard, api):
         if str(d["gateway_id"]) not in online:
             continue
         refused = t.get("refused_peer")
+        # A late report can outlive the setting it was about.
+        watched = c.get("program") and d["status"] != "draft" and not d["paused"]
+        program = t.get("program") if watched else ""
+        url = api.url(tab="settings", machine=d["id"], step=2)
         if t.get("last_error") == "port_in_use" and not t.get("listening"):
             problem, action = "Port blocked", "Fix port"
             detail = (
@@ -53,6 +57,20 @@ def _faults(dashboard, api):
             detail = (
                 f"A device at {refused} tried to connect, but this analyzer "
                 f"is set to {c['peer_ip']}. Its results are refused until they match. {RESEND}"
+            )
+        elif program == "closed":
+            problem, action = "Analyzer company's program is closed", "Open the program"
+            url, program_name = "", c["program"].rpartition("\\")[2]
+            detail = (
+                f"Open {program_name} on the lab PC. Results can't arrive from this "
+                "analyzer while it is closed. If samples were run meanwhile, check that "
+                "their results came in."
+            )
+        elif program == "missing":
+            problem, action = "Analyzer company's program not found", "Fix path"
+            detail = (
+                f"There is no {c['program']} on the lab PC, and no program with that "
+                "name is running. Correct the path, or clear it if the lab no longer uses it."
             )
         elif d["source_paused"] and d["queue_depth"]:
             problem, action = "Paused with results waiting", "Open analyzer"
@@ -76,7 +94,7 @@ def _faults(dashboard, api):
             "instrument": d["name"],
             "detail": detail,
             "next": action,
-            "url": api.url(tab="settings", machine=d["id"], step=2),
+            "url": url,
         }
 
 

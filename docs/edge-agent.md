@@ -56,6 +56,8 @@ Start-Service CareLabConnect
 
 The installer creates an automatically started native service under LocalService and grants its unique service SID access to the state directory. Configuration resides under ProgramData. Restrict the COM port to approved local users. Run the CI service smoke on a disposable VM of the corresponding OS. It registers a real service, enrols with a synthetic TLS endpoint and stops and restarts the service. An installed physical port requires a separate bench test.
 
+If a binding has a `program` path, the Windows gateway reports with each check-in whether a program with that file name is `running`, `closed` or `missing` (not running and no such file). It never starts or reads the program. The Linux gateway does not check it.
+
 For a foreground commissioning session use `labconnect-agent run -config /private/agent.json` after stopping the service. A second writer times out on the database lock. Example configuration:
 
 ```json
