@@ -78,10 +78,12 @@ thead th { height: 2.5rem; background: var(--muted-background); }
 th { font-weight: 500; }
 tbody:last-child tr:last-child > * { border-bottom: none; }
 td small, th small { display: block; margin-top: .125rem; font-weight: 400; }
-.requirements { table-layout: fixed; }
-.requirements th[scope=row] { width: 24%; }
-.requirements th:nth-child(2), .requirements td:nth-child(2) { width: 13%; }
-.requirements th:nth-child(3), .requirements td:nth-child(3) { width: 26%; }
+@media (min-width: 38.01rem) {
+  .requirements { table-layout: fixed; }
+  .requirements th[scope=row] { width: 24%; }
+  .requirements th:nth-child(2), .requirements td:nth-child(2) { width: 13%; }
+  .requirements th:nth-child(3), .requirements td:nth-child(3) { width: 26%; }
+}
 
 /* Button */
 button, input, select, textarea { font: inherit; }

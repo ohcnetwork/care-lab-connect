@@ -349,6 +349,7 @@ def _observation(
     override,
     received,
     component=None,
+    saved="",
 ):
     did = str(definition["id"])
     target = component or definition
@@ -374,6 +375,12 @@ def _observation(
         "status": "select",
         "choices": [],
     }
+    types = {s["type"] for s in specimens}
+    choices = row["choices"] = [
+        a["code"]
+        for a in inventory
+        if matches(target, a["unit"]) and (not types or types == {a["specimen"]})
+    ]
     if override == MANUAL:
         row.update(status="manual", source_code=MANUAL)
         return row
@@ -394,13 +401,6 @@ def _observation(
             reason="Observations with components need a results-only machine.",
         )
         return row
-    types = {s["type"] for s in specimens}
-    choices = [
-        a["code"]
-        for a in inventory
-        if matches(target, a["unit"]) and (not types or types == {a["specimen"]})
-    ]
-    row["choices"] = choices
     codings = clinical_codes().get(device.profile, {})
     prior = {
         m.source_code
@@ -415,6 +415,8 @@ def _observation(
         for key in choices
         if codings.get(key) == {"system": source_system, "code": code}
     ]
+    if saved in prior:
+        prior = {saved}
     chosen = override or (next(iter(prior)) if len(prior) == 1 else "")
     status = "approved" if chosen in prior else "matched"
     if not chosen and not prior and not method and len(matched) == 1:
@@ -430,22 +432,29 @@ def _observation(
         )
     ):
         row["reason"] = (
-            "This machine assay currently points to another CARE observation. Confirm a source explicitly."
+            f"{chosen} is matched to another CARE test. Choose the analyzer test for this one."
         )
         return row
+    coded = {
+        key
+        for key, coding in codings.items()
+        if coding == {"system": source_system, "code": code}
+    }
     if chosen and chosen in choices:
         unit_sent = next(a["unit"] for a in inventory if a["code"] == chosen)
         row.update(
             source_code=chosen,
             status=status,
-            reason=describe(row["title"], target, chosen, unit_sent),
+            reason=describe(row["title"], target, unit_sent),
         )
+        # A variant such as CREA_2R counts as CREA.
+        if coded and not coded & {chosen, chosen.partition("_")[0]}:
+            row.update(
+                status="check",
+                reason=f"On this analyzer, {row['title']} is usually {' or '.join(sorted(coded))}. "
+                f"With this choice, {chosen} values are filed in CARE as {row['title']}.",
+            )
     elif not choices or override:
-        coded = {
-            key
-            for key, coding in codings.items()
-            if coding == {"system": source_system, "code": code}
-        }
         # Coded like the CARE test, or a variant of one such as CREA_2R for CREA.
         related = [
             a
@@ -462,7 +471,7 @@ def _observation(
             reason=_mismatch(row["title"], unit, specimens, inventory, sent),
         )
     else:
-        row["reason"] = "Choose the machine assay for this CARE observation."
+        row["reason"] = "Choose the analyzer test that gives this result."
     return row
 
 
@@ -483,7 +492,7 @@ def _mismatch(title, unit, specimens, inventory, sent):
             + (
                 ". Choose the analyzer specimen above"
                 if any(a["unit"] == unit for a in sent)
-                else ". Change the unit in CARE"
+                else ". Ask the person who manages tests in CARE about the unit"
             )
             + ", or choose Not from this machine."
         )
@@ -494,11 +503,9 @@ def _mismatch(title, unit, specimens, inventory, sent):
             wanted
             + ", but the analyzer reports nothing on that specimen. Choose the analyzer specimen above."
         )
-    units = sorted({a["unit"] for a in on_specimen})
     return (
-        wanted
-        + f"; the analyzer sends {', '.join(units[:6])} on {', '.join(sorted(types))}."
-        + " Change the unit in CARE, or choose Not from this machine."
+        wanted + ", and no test on this analyzer fits. Choose Not from this machine, "
+        "or press Choose different tests if this CARE test was ticked by mistake."
     )
 
 
@@ -532,7 +539,8 @@ def _plan(device, data, user):
     panels, fingerprints, observed_ids = [], {}, set()
     targets: dict[str, str] = {}
     blockers = [
-        f"{owner.title} is assigned to {owner.device.name} on {owner.device.gateway.name}. Remove it from that machine’s selected activities before assigning it here."
+        f"{owner.title} is already used by {owner.device.name} on {owner.device.gateway.name}, and a CARE test can belong to only one analyzer. "
+        f"To move it here, remove it from {owner.device.name} first: {owner.device.name} then stops sending it to CARE."
         for owner in owners(device.gateway, [r["id"] for r in data["activities"]])
         .exclude(device=device)
         .order_by("slug", "device__name")
@@ -571,21 +579,18 @@ def _plan(device, data, user):
             did = str(definition["id"])
             for component in definition.get("component") or [None]:
                 key = row_key(did, component_code(component))
-                # A saved "Not from this machine" stays so until the operator changes it.
-                kept = (
-                    MANUAL
-                    if saved and saved.assays.get(key, {}).get("manual")
-                    else None
-                )
+                # What was saved, "Not from this machine" included, stays until changed.
+                kept = saved.assays.get(key, {}) if saved else {}
                 row = _observation(
                     device,
                     definition,
                     specimens,
                     inventory,
                     effective,
-                    overrides.get(key) or kept,
+                    overrides.get(key) or (MANUAL if kept.get("manual") else None),
                     received,
                     component,
+                    kept.get("source_code", ""),
                 )
                 observed_ids.add(key)
                 observations.append(row)
@@ -595,7 +600,7 @@ def _plan(device, data, user):
                     code = row["source_code"]
                     if code in targets and targets[code] != key:
                         blockers.append(
-                            f"{code} is assigned to more than one observation in the selected activities."
+                            f"{code} is chosen for more than one CARE test. Keep it only on the right one."
                         )
                     targets[code] = key
         if len({r["key"] for r in observations}) != len(observations):
@@ -704,6 +709,18 @@ def expectations(bindings):
     return found
 
 
+def unusual_matches(device):
+    """Why each saved match that is not the usual one for its CARE test needs a look."""
+    return sorted(
+        {
+            a["care"]["check"]
+            for b in current_bindings(device)
+            for a in b.assays.values()
+            if a.get("care", {}).get("check")
+        }
+    )
+
+
 def required_by(groups):
     """Each (analyzer test, unit, specimen) the saved CARE tests read from the machine."""
     return {
@@ -770,6 +787,7 @@ def approve(device, data, user):
                         {k: s[k] for k in ("title", "slug", "type")}
                         for s in panel["specimens"]
                     ],
+                    **({"check": row["reason"]} if row["status"] == "check" else {}),
                 },
                 **({"component": row["component"]} if row["component"] else {}),
             }

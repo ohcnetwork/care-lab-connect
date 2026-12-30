@@ -37,7 +37,7 @@ def machine_setup(page, seed, shot):
     wbc.select_option("PLT")
     page.get_by_role("button", name="Save tests", exact=True).click()
     expect(
-        page.get_by_text(re.compile("assigned to more than one observation")).first
+        page.get_by_text(re.compile("chosen for more than one CARE test")).first
     ).to_be_visible()
     shot("machine-validation", page)
     wbc.select_option("WBC")

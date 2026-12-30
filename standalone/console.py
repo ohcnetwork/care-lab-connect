@@ -1,6 +1,7 @@
 """Same-origin HTML console. Operator actions run through the registered facility API."""
 
 import json
+from contextlib import suppress
 from importlib import import_module, resources
 from io import BytesIO
 from urllib.parse import unquote, urlencode, urlsplit
@@ -218,7 +219,9 @@ def sign_in(request):
             login(request, user)
             return HttpResponseRedirect(target, status=303)
         context.update(
-            error="Unable to sign in with those credentials.", username_value=username
+            error="The username or password is not right. Check Caps Lock and try again. "
+            "Use your Lab Connect password, not your CARE password.",
+            username_value=username,
         )
         return render(request, "standalone/console/login.html", context, status=401)
     return render(request, "standalone/console/login.html", context)
@@ -314,6 +317,17 @@ def facility_page(request, facility):
             return result
         context.update(result)
     except ConsoleError as exc:
+        if (
+            request.method == "POST"
+            and exc.status in {400, 409}
+            and "dashboard" in context
+        ):
+            # A refused form stays on its page, with the reason on top.
+            with suppress(ConsoleError):
+                context.update(section.page_context(request, tab, dashboard, api))
+                context["form_error"] = exc.detail
+                page = f"standalone/console/{tab}.html"
+                return render(request, page, context, status=exc.status)
         return _error(request, exc.status, exc.detail, context)
     except APIException as exc:
         return _error(request, exc.status_code, _message(exc.detail), context)

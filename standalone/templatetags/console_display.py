@@ -34,8 +34,15 @@ LABELS = {
     "rejected": "Analyzer rejected",
     "approved": "Matched before",
     "select": "Choose analyzer test",
+    "check": "Check this match",
     "conflict": "Needs attention",
-    "manual": "Entered in CARE",
+    "manual": "Enter in CARE by hand",
+    # What kind of value a CARE test takes.
+    "quantity": "Number",
+    "decimal": "Number",
+    "integer": "Whole number",
+    "string": "Text",
+    "commissioning_parse": "Test result could not be read",
 }
 
 # An analyzer's own state; elsewhere the same keys describe messages and matches.
@@ -43,6 +50,7 @@ STATES = {
     "active": "Live",
     "paused": "Paused",
     "commissioning": "Needs test sample",
+    "ready": "Ready to go live",
     "needs_activity": "Needs tests checked",
     "revoked": "Lab PC disconnected",
 }
@@ -84,7 +92,7 @@ def status_tone(value):
         return "warning"
     if value in {"rejected", "revoked"}:
         return "danger"
-    if value in {"simulated", "available", "pending"}:
+    if value in {"simulated", "available", "pending", "ready"}:
         return "info"
     return "neutral"
 

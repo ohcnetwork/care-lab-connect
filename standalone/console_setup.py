@@ -2,23 +2,32 @@
 
 import hashlib
 from datetime import timedelta
+from itertools import count
 from typing import Any, Never
 
+from django.contrib import messages
 from django.core import signing
 from django.utils import timezone
 
 from labconnect.protocol import get_profile
 
-from .activity_config import MANUAL, current_bindings, expectations, tested_in
+from .activity_config import (
+    MANUAL,
+    current_bindings,
+    expectations,
+    tested_in,
+    unusual_matches,
+)
 from .console import ConsoleError
-from .models import Device, recent_results
+from .models import ActivityBinding, Device, Issue, recent_results
 from .operators import operator_identifier
-from .setup_views import go_live_blockers
+from .setup_views import can_go_live, go_live_blockers
 from .templatetags.console_display import timestamp
 
+# Simulated analyzers, offered only with demo data.
+REFERENCE_IDS = ("cbc-hl7-v1", "chem-astm-v1")
 PROFILE_IDS = (
-    "cbc-hl7-v1",
-    "chem-astm-v1",
+    *REFERENCE_IDS,
     "adx-heme-340-v1",
     "adx-autochem-200-v1",
     "erba-h560-v1",
@@ -190,7 +199,9 @@ def _review(request, dashboard, api, machine, state):
     # The row already shows its reason; the summary only names it.
     plan["blockers"] = [shown.get(b, b) for b in plan["blockers"]]
     matched = set(choices.values())
-    ignored = Device.objects.get(pk=machine["id"]).ignored_codes
+    device = Device.objects.get(pk=machine["id"])
+    ignored = device.ignored_codes
+    received = {code for r in recent_results(device) for code, _, _ in r["carried"]}
     unmatched = (
         [
             a["code"]
@@ -207,6 +218,11 @@ def _review(request, dashboard, api, machine, state):
         token=plan["preview_token"],
         revision=plan["expected_revision"],
         blocked=bool(plan["blockers"]),
+        unusual=any(
+            row["status"] == "check"
+            for panel in plan["activities"]
+            for row in panel["observations"]
+        ),
         unmatched=unmatched,
     )
     context = _machine_page(
@@ -215,8 +231,15 @@ def _review(request, dashboard, api, machine, state):
     context.update(
         plan=plan,
         manual=MANUAL,
+        unusual=state["unusual"],
         review_state=_stamp(state, "setup-review"),
-        ignore_tests=[{"code": c, "ignored": c in ignored} for c in unmatched],
+        ignore_received=[
+            {"code": c, "ignored": c in ignored} for c in unmatched if c in received
+        ],
+        ignore_all=",".join(c for c in unmatched if c in received),
+        ignore_other=[
+            {"code": c, "ignored": c in ignored} for c in unmatched if c not in received
+        ],
     )
     return context
 
@@ -266,16 +289,21 @@ def _machine_action(request, dashboard, api):
         return _machine_page(dashboard, api, machine, state["query"], state["selected"])
     if set(choices) != set(state["choices"]):
         _fail("Reload the complete mapping review.")
-    _save_ignored(api, machine, state.get("unmatched", []), post.getlist("ignore"))
+    ticked = ",".join(post.getlist("ignore")).split(",")
+    _save_ignored(api, machine, state.get("unmatched", []), ticked)
+    unsure = state["unusual"] and post.get("confirm_match") != "yes"
     # A save on a blocked review re-checks it rather than failing at the API.
-    if changed or state["blocked"]:
+    if changed or state["blocked"] or unsure:
         state["picks"].update(choices.items() - state["choices"].items())
         context = _review(request, dashboard, api, machine, state)
         # A change that checks out clean saves in the same click.
-        if state["selected"] and not state["blocked"]:
+        if state["selected"] and not state["blocked"] and not state["unusual"]:
             return _approve(api, machine, state)
         context["setup_notice"] = (
-            "Your changes were checked. Look over the notes below, then save again."
+            "Not saved yet. Fix the points listed above the Save button, then save."
+            if state["blocked"]
+            else "Not saved yet. Look at each match marked Check this match. "
+            "If it is right, tick the box above the Save button, then save."
         )
         return context
     if not state["selected"] and post.get("confirm_release") != "yes":
@@ -301,12 +329,21 @@ def _approve(api, machine, state):
             "preview_token": state["token"],
         },
     )
-    message = (
-        "Test names and units saved."
-        if state["selected"]
-        else "Test names and units saved. Automatic routing is on hold."
-    )
-    return api.redirect(message, machine=machine["id"])
+    name = machine["name"]
+    if not state["selected"]:
+        warning = f"Saved. {name} has no CARE tests now, so its results are not going to CARE."
+    elif (
+        machine["status"] != "draft"
+        and Device.objects.get(pk=machine["id"]).status == "draft"
+    ):
+        warning = (
+            f"Saved. {name} is no longer live, so its results are not going to CARE. "
+            "Check a sample that has the new tests in step 4, then go live again."
+        )
+    else:
+        return api.redirect("Test names and units saved.", machine=machine["id"])
+    messages.warning(api.request, warning)
+    return api.redirect(machine=machine["id"])
 
 
 def gateway_online(gateway):
@@ -320,7 +357,7 @@ def _step(machine):
     if not machine["activities"]:
         return 3
     if machine["status"] == "draft":
-        return 5 if (machine["commissioning"] or {}).get("connection_ok") else 4
+        return 5 if machine["commissioning"].get("complete") else 4
     return 5
 
 
@@ -372,13 +409,11 @@ def _analyzer_page(dashboard, api, params, catalog=True, step=None):
     where = {"machine": machine["id"]} if machine else {"add": 1}
     done = [bool(gateways), bool(machine), False, False, False]
     if machine:
-        tested = (machine["commissioning"] or {}).get("connection_ok")
         live = machine["status"] != "draft"
-        done[2:] = [
-            bool(machine["activities"]),
-            bool(tested) or live,
-            live,
-        ]
+        matched = bool(machine["activities"])
+        tested = machine["commissioning"].get("complete", False)
+        done[2:] = [matched, tested or live, live and matched]
+    listen = machine["connection"].get("listen", "") if machine else ""
     context = {
         **_screen(api, machine["name"] if machine else "Add an analyzer"),
         "step": step,
@@ -393,6 +428,8 @@ def _analyzer_page(dashboard, api, params, catalog=True, step=None):
             for n, label in enumerate(STEPS, 1)
         ],
         "machine": machine,
+        "lis_host": listen.rpartition(":")[0],
+        "lis_port": listen.rpartition(":")[2],
         "available_gateways": gateways,
         "connect_url": api.url(connect=1),
         "next_url": api.url(**where, step=step + 1) if step < len(STEPS) else "",
@@ -407,19 +444,29 @@ def _analyzer_page(dashboard, api, params, catalog=True, step=None):
     except ConsoleError:
         context["order_locations_unavailable"] = step == 1
     if not machine:
-        profile = _profile(params.get("profile") or PROFILE_IDS[0])
-        caps = profile["capabilities"]
+        demo = dashboard["demo"]
+        if not params.get("profile"):
+            context["profiles"] = [
+                _profile(i) for i in PROFILE_IDS if demo or i not in REFERENCE_IDS
+            ]
+            return context
+        profile = _profile(params["profile"])
         modes = [
-            (key, label, caps[key]["evidence"] == "draft")
+            (key, label, can_go_live(profile["id"], key, demo))
             for key, label in MODES.items()
-            if caps[key]["supported"]
+            if profile["capabilities"][key]["supported"]
         ]
+        used = {d["connection"].get("listen") for d in dashboard["devices"]}
         context.update(
             profile=profile,
-            profiles=[_profile(i) for i in PROFILE_IDS],
+            model_url=api.url(add=1, step=2),
             modes=modes,
-            # A draft workflow can never go live, so start on one that can.
-            default_mode=next((key for key, _, draft in modes if not draft), ""),
+            default_mode=next((key for key, _, ready in modes if ready), ""),
+            default_listen=next(
+                address
+                for port in count(2575)
+                if (address := f"0.0.0.0:{port}") not in used
+            ),
         )
         return context
     model = _profile(machine["profile"])
@@ -431,9 +478,23 @@ def _analyzer_page(dashboard, api, params, catalog=True, step=None):
     device = Device.objects.get(pk=machine["id"])
     if step in {3, 4}:
         context.update(_results_context(device, step))
+    if step in {4, 5}:
+        context["unusual_matches"] = unusual_matches(device)
+    if step == 4:
+        failed = (
+            Issue.objects.filter(device=device, open=True, code="commissioning_parse")
+            .order_by("-created_at")
+            .first()
+        )
+        read = context["test_receipts"]
+        if failed and (not read or failed.created_at > read[0]["received_at"]):
+            context["unreadable"] = failed
     if step == 5 and machine["status"] == "draft":
         level = "simulated" if dashboard["demo"] else "bench_verified"
         context["live_blockers"] = go_live_blockers(device, level)
+        context["received_unmatched"] = _results_context(device, 3)[
+            "received_unmatched"
+        ]
     context.update(
         gateway_name=gateway_names.get(str(machine["gateway_id"])),
         machine_profile=model,
@@ -548,7 +609,7 @@ def _facility_action(request, dashboard, api):
             },
         )
         where = {"machine": post["machine"]} if post.get("machine") else {"add": 1}
-        return api.redirect("Order locations saved.", **where, step=1)
+        return api.redirect("Order locations saved.", **where, step=2)
     if op == "bind":
         profile = _profile(post.get("profile"))
         mode = post.get("mode", "")
@@ -559,12 +620,12 @@ def _facility_action(request, dashboard, api):
                 "transport": "astm-tcp"
                 if profile["transport"] == "tcp-astm"
                 else "mllp",
-                "listen": post.get("listen", ""),
-                "peer_ip": post.get("peer_ip", ""),
+                "listen": post.get("listen", "").strip(),
+                "peer_ip": post.get("peer_ip", "").strip(),
             }
         )
         if mode == "push":
-            connection["push_address"] = post.get("push_address", "")
+            connection["push_address"] = post.get("push_address", "").strip()
         device = api.post(
             "lc-devices",
             data={
@@ -691,11 +752,20 @@ def _mapping_page(dashboard, api):
         definitions = api("lc-definitions", query={"title": ""})["results"]
         titles = {str(d["id"]): d["title"] for d in definitions}
     devices = {str(d["id"]): d["name"] for d in dashboard["devices"]}
+    used = {
+        i
+        for b in ActivityBinding.objects.filter(
+            device__in=devices, retired_at__isnull=True
+        )
+        for assay in b.assays.values()
+        for i in assay.get("mapping_ids", [])
+    }
     return {
         "matches": True,
         "history": [
             {
                 **row,
+                "in_use": str(row["id"]) in used,
                 "machine_name": devices.get(str(row["device_id"])),
                 "definition_name": titles.get(
                     str(row["definition_id"]), "CARE test not found"

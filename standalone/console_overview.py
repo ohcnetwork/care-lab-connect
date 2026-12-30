@@ -37,6 +37,12 @@ def _faults(dashboard, api):
                 f"Another program on the lab PC is using {c['listen']}, "
                 "so no results can arrive from this analyzer."
             )
+        elif t.get("last_error") == "listen_failed" and not t.get("listening"):
+            problem, action = "Wrong listen address", "Fix address"
+            detail = (
+                f"The lab PC can't listen on {c['listen']}, "
+                "so no results can arrive from this analyzer."
+            )
         elif refused and refused != c.get("peer_ip") and not t.get("connected"):
             problem, action = "Address does not match", "Fix address"
             detail = (
