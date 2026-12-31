@@ -352,6 +352,11 @@ def gateway_online(gateway):
     return bool(seen) and timezone.now() - seen < timedelta(minutes=2)
 
 
+def _program(post):
+    """The typed path; Windows' own "Copy as path" puts quotes around it."""
+    return post.get("program", "").strip().strip('"')
+
+
 def _step(machine):
     """The first unfinished setup step for a bound analyzer."""
     if not machine["activities"]:
@@ -626,6 +631,8 @@ def _facility_action(request, dashboard, api):
                 "peer_ip": post.get("peer_ip", "").strip(),
             }
         )
+        if program := _program(post):
+            connection["program"] = program
         if mode == "push":
             connection["push_address"] = post.get("push_address", "").strip()
         device = api.post(
@@ -667,11 +674,18 @@ def _facility_action(request, dashboard, api):
         connection = {
             key: post[key].strip() for key in ("listen", "peer_ip") if key in post
         }
+        moved = any(machine["connection"].get(k) != v for k, v in connection.items())
+        if "program" in post:
+            connection["program"] = _program(post)
         api.post("lc-connection", pk=machine["id"], data={"connection": connection})
         back = post.get("step", "")
         return api.redirect(
-            "Connection saved. The lab PC picks it up within a minute. Results sent "
-            "before that did not arrive: send them again from the analyzer.",
+            "Connection saved. The lab PC picks it up within a minute."
+            + (
+                " Results sent before that did not arrive: send them again from the analyzer."
+                if moved
+                else ""
+            ),
             machine=machine["id"],
             **({"step": back} if back in {"2", "4"} else {}),
         )

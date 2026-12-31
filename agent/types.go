@@ -26,6 +26,7 @@ type connection struct {
 	PushAddress string `json:"push_address"`
 	Port        string `json:"port"`
 	Baud        int    `json:"baud"`
+	Program     string `json:"program"`
 }
 
 type device struct {

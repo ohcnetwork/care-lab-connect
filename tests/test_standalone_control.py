@@ -293,6 +293,31 @@ class StandaloneControlTests(APITestCase):
             self.post(path, {"connection": {"peer_ip": "192.0.2.8"}}).status_code, 403
         )
 
+    def test_program_path_is_optional_checked_and_clearable(self):
+        path = f"devices/{self.device.pk}/connection/"
+        for wrong in (
+            "AutoChem.exe",
+            "\\\\server\\share\\AutoChem.exe",
+            "C:\\AutoChem\\AutoChem.lnk",
+            "C:\\Auto|Chem.exe",
+            "C:\\AutoChem.exe\n",
+            7,
+        ):
+            refused = self.post(path, {"connection": {"program": wrong}})
+            self.assertContains(refused, "full path on the lab PC", status_code=400)
+        program = "C:\\Program Files (x86)\\AutoChem\\AutoChem.EXE"
+        saved = self.post(path, {"connection": {"program": program}})
+        self.assertEqual(saved.json()["connection"]["program"], program)
+        beat = {"id": str(self.device.pk), "program": "closed"}
+        config = self.edge_post("config", {"devices": [beat]}).json()
+        self.assertEqual(config["devices"][0]["connection"]["program"], program)
+        self.device.refresh_from_db()
+        self.assertEqual(self.device.telemetry["program"], "closed")
+        cleared = self.post(path, {"connection": {"program": ""}})
+        self.assertNotIn("program", cleared.json()["connection"])
+        self.device.refresh_from_db()
+        self.assertNotIn("program", self.device.telemetry)
+
     def test_gateway_reports_listener_peer_and_timing(self):
         beat = {
             "id": str(self.device.pk),

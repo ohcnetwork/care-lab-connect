@@ -181,9 +181,14 @@ class ConsoleFormTests(TestCase):
         refused = self.post(form, sent)
         self.assertContains(refused, "four numbers with dots", status_code=400)
         self.assertContains(refused, 'value="Hematology 1"', status_code=400)
-        added = self.post(form, {**sent, "peer_ip": " 192.168.0.103 "})
+        added = self.post(
+            form,
+            {**sent, "peer_ip": " 192.168.0.103 ", "program": ' "C:\\Lab\\Heme.exe" '},
+        )
         self.assertEqual(added.status_code, 303)
-        self.assertEqual(Device.objects.get().connection["peer_ip"], "192.168.0.103")
+        connection = Device.objects.get().connection
+        self.assertEqual(connection["peer_ip"], "192.168.0.103")
+        self.assertEqual(connection["program"], "C:\\Lab\\Heme.exe")
         self.assertContains(self.client.get(form), 'value="0.0.0.0:2576"')
 
     def test_setup_steps_follow_the_analyzer(self):
@@ -322,6 +327,81 @@ class ConsoleFormTests(TestCase):
         with patch("standalone.console_overview.worker_running", return_value=True):
             page = self.client.get(self.base)
         self.assertNotContains(page, "Results are not going to CARE")
+
+    def test_closed_company_program_is_named_only_while_it_matters(self):
+        self.login()
+        gateway = Gateway.objects.create(
+            tenant="console-test",
+            facility_id=FACILITY,
+            name="Lab PC",
+            last_seen=timezone.now(),
+        )
+        device = Device.objects.create(
+            gateway=gateway,
+            activity_revision=0,
+            name="Chem",
+            profile="adx-autochem-200-v1",
+            mode="results",
+            capabilities=["results"],
+            status="bench_verified",
+            connection={
+                "transport": "mllp",
+                "listen": "127.0.0.1:2575",
+                "peer_ip": "127.0.0.1",
+                "program": "C:\\AutoChem\\AutoChem.exe",
+            },
+        )
+        row = Device.objects.filter(pk=device.pk)
+        setup = f"{self.setup_url}&machine={device.pk}&step=2"
+
+        def closed():
+            return self.client.get("/health/status/").json()["closed_programs"]
+
+        for state, overview, connection, tray in (
+            ("running", None, "Open</small>", []),
+            ("closed", "Open AutoChem.exe on", "Closed. Open it", ["Chem"]),
+            ("missing", "no C:\\AutoChem\\AutoChem.exe", "Not found on", ["Chem"]),
+            (None, None, "Not checked yet", []),
+        ):
+            with self.subTest(state=state):
+                row.update(telemetry={"program": state} if state else {})
+                page = self.client.get(self.base)
+                if overview:
+                    self.assertContains(page, overview, count=1)
+                else:
+                    self.assertNotContains(page, "AutoChem.exe")
+                self.assertContains(self.client.get(setup), connection)
+                self.assertEqual(closed(), tray)
+        row.update(telemetry={"program": "closed"})
+        for hold in ({"paused": True}, {"paused": False, "status": "draft"}):
+            row.update(**hold)
+            self.assertNotContains(self.client.get(self.base), "program is closed")
+            self.assertEqual(closed(), [])
+        row.update(status="bench_verified")
+        Gateway.objects.filter(pk=gateway.pk).update(
+            last_seen=timezone.now() - timedelta(hours=1)
+        )
+        self.assertEqual(closed(), [], "an old report from a lab PC that is off")
+        Gateway.objects.filter(pk=gateway.pk).update(last_seen=timezone.now())
+        edit = {
+            "action": "edit-connection",
+            "machine": device.pk,
+            "listen": "127.0.0.1:2575",
+            "peer_ip": "127.0.0.1",
+            "program": "",
+        }
+        self.post(self.setup_url, edit)
+        # The lab PC's last report on the old path may land after the setting is cleared.
+        row.update(telemetry={"program": "closed"})
+        page = self.client.get(self.base)
+        self.assertContains(page, "Connection saved.")
+        self.assertNotContains(page, "Results sent before that did not arrive")
+        self.assertNotContains(page, "program is closed")
+        self.assertEqual(closed(), [])
+        self.post(self.setup_url, {**edit, "listen": "127.0.0.1:2576"})
+        self.assertContains(
+            self.client.get(self.base), "Results sent before that did not arrive"
+        )
 
     def test_internal_dispatch_still_requires_origin_session_csrf_and_scope(self):
         self.login()

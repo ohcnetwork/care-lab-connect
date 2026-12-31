@@ -37,6 +37,8 @@ func TestStatus(t *testing.T) {
 			"no results from ADX Heme 340 for 42 min — open the console to see what to check"},
 		{nil, parse(`{` + ok + `, "silent_devices": [{"name": "A", "minutes": 31}, {"name": "B", "minutes": 35}]}`), nil, amber,
 			"no results from A for 31 min (and 1 more) — open the console to see what to check"},
+		{nil, parse(`{` + ok + `, "closed_programs": ["AutoChem"], "silent_devices": [{"name": "AutoChem", "minutes": 42}]}`), nil, amber,
+			"the analyzer company's program for AutoChem is not open"},
 	}
 	for _, c := range cases {
 		shade, reason := status(c.service, c.h, c.err)

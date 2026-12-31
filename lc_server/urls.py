@@ -6,8 +6,9 @@ from django.views.decorators.http import require_safe
 
 from standalone import console
 from standalone.clinical_views import held
+from standalone.console_setup import gateway_online
 from standalone.models import Device, Issue
-from standalone.services import silent_minutes
+from standalone.services import active, silent_minutes
 from standalone.tasks import worker_running
 
 
@@ -29,6 +30,14 @@ def status(request):
         for d in devices.order_by("name")
         if (minutes := silent_minutes(d, d.last_receipt)) is not None
     ]
+    closed = [
+        d.name
+        for d in devices.select_related("gateway").order_by("name")
+        if d.connection.get("program")
+        and d.telemetry.get("program") in {"closed", "missing"}
+        and active(d)
+        and gateway_online({"last_seen": d.gateway.last_seen})
+    ]
     return JsonResponse(
         {
             "worker_running": worker_running(),
@@ -45,6 +54,7 @@ def status(request):
             .distinct()
             .count(),
             "silent_devices": silent,
+            "closed_programs": closed,
         }
     )
 

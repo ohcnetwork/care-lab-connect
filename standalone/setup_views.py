@@ -251,6 +251,8 @@ def edit_connection(request, facility, pk):
     device = locked_device(facility, pk)
     data = validated(inputs.ConnectionEdit, request)
     connection = {**device.connection, **data["connection"]}
+    if connection.get("program") == "":
+        del connection["program"]
     if "push_address" in connection and "peer_ip" in data["connection"]:
         # The push destination is the analyzer itself, so it follows the peer address.
         port = connection["push_address"].rpartition(":")[2]
@@ -274,7 +276,7 @@ def edit_connection(request, facility, pk):
     before = device.connection
     device.connection = connection
     # What the lab PC last reported was about the old address.
-    for stale in ("last_error", "refused_peer", "listening", "connected"):
+    for stale in ("last_error", "refused_peer", "listening", "connected", "program"):
         device.telemetry.pop(stale, None)
     device.save(update_fields=["connection", "telemetry"])
     audit_device(

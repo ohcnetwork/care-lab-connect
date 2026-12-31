@@ -255,7 +255,7 @@ func (a *agent) start(ctx context.Context, d device) running {
 	r := running{d, cancel, make(chan struct{})}
 	// A new binding starts with a clean report; the old peer, port or timing no longer apply.
 	a.update(d.ID, func(h *heartbeat) {
-		h.LastError, h.RefusedPeer, h.MaxResponseMS, h.Listening = "", "", 0, false
+		h.LastError, h.RefusedPeer, h.MaxResponseMS, h.Listening, h.Program = "", "", 0, false, ""
 	})
 	go func() {
 		defer close(r.done)
@@ -368,6 +368,12 @@ func (a *agent) run(ctx context.Context) error {
 	go func() { defer group.Done(); a.upload(ctx) }()
 	lastState := ""
 	for ctx.Err() == nil {
+		for id, r := range devices {
+			if path := r.cfg.Connection.Program; path != "" {
+				state := programState(path)
+				a.update(id, func(h *heartbeat) { h.Program = state })
+			}
+		}
 		stats, e := a.stats()
 		if e != nil {
 			return e

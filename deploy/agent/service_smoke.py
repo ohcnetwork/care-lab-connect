@@ -27,6 +27,7 @@ class SmokeServer(ThreadingHTTPServer):
     gateway: str
     enrolled: bool
     called: threading.Event
+    program_seen: threading.Event
     device: dict
     receipt_seen: threading.Event
     allow_delivery: threading.Event
@@ -59,6 +60,8 @@ class Gateway(BaseHTTPRequestHandler):
             return
         elif route == "config":
             self.server.called.set()
+            if any(d.get("program") == "running" for d in body.get("devices", [])):
+                self.server.program_seen.set()
             reply = {"devices": [self.server.device], "contract_version": 1}
         elif route == "receipt":
             if not self.server.receipt_seen.is_set():
@@ -127,6 +130,7 @@ def main():
         server.gateway = str(uuid.uuid4())
         server.enrolled = False
         server.called = threading.Event()
+        server.program_seen = threading.Event()
         with socket.socket() as available:
             available.bind(("127.0.0.1", 0))
             port = available.getsockname()[1]
@@ -141,6 +145,7 @@ def main():
                 "transport": "mllp",
                 "listen": f"127.0.0.1:{port}",
                 "peer_ip": "127.0.0.1",
+                "program": sys.executable,
             },
         }
         server.allow_delivery = threading.Event()
@@ -185,6 +190,10 @@ def main():
                 command("pwsh", "-Command", "Start-Service CareLabConnect")
             if not server.called.wait(30):
                 raise RuntimeError("native service did not reuse its saved credential")
+            if not linux and not server.program_seen.wait(30):
+                raise RuntimeError(
+                    "the service account could not see a running program"
+                )
             if opts.update:
                 sys.path.insert(0, str(ROOT))
                 from simulators.reference import cbc_result

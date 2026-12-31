@@ -8,6 +8,9 @@ from urllib.parse import urlsplit
 
 from rest_framework import serializers as s
 
+# A program on the lab PC's own drive, so the gateway never opens a network path.
+PROGRAM = re.compile(r'[A-Z]:\\[^<>:"/|?*\x00-\x1f]{1,240}\.exe', re.IGNORECASE)
+
 
 class Input(s.Serializer):
     contract_version = s.IntegerField(min_value=1, max_value=1, required=False)
@@ -46,6 +49,7 @@ class Heartbeat(s.Serializer):
     listening = s.BooleanField(required=False)
     refused_peer = s.IPAddressField(required=False)
     max_response_ms = s.IntegerField(min_value=0, max_value=600000, required=False)
+    program = s.ChoiceField(["running", "closed", "missing"], required=False)
 
 
 class ConfigInput(Input):
@@ -149,12 +153,20 @@ class DeviceInput(Input):
             )
             if (
                 not required.issubset(con)
-                or set(con) - {"listen", "peer_ip", "transport", "push_address"}
+                or set(con)
+                - {"listen", "peer_ip", "transport", "push_address", "program"}
                 or con["transport"]
                 != {"tcp-mllp": "mllp", "tcp-astm": "astm-tcp"}[profile["transport"]]
             ):
                 raise s.ValidationError(
                     "Check MLLP listener, peer address and push destination."
+                )
+            if "program" in con and not (
+                isinstance(con["program"], str) and PROGRAM.fullmatch(con["program"])
+            ):
+                raise s.ValidationError(
+                    "The program path must be the full path on the lab PC and end in "
+                    ".exe, for example C:\\AutoChem\\AutoChem.exe."
                 )
             try:
                 ip_address(con["peer_ip"])
@@ -280,8 +292,11 @@ class ConnectionEdit(Input):
             "listen",
             "peer_ip",
             "port",
+            "program",
         }:
-            raise s.ValidationError("Change the listener, analyzer address or port.")
+            raise s.ValidationError(
+                "Change the listener, analyzer address, port or program path."
+            )
         return attrs
 
 

@@ -60,6 +60,11 @@
               "minLength": 1,
               "maxLength": 255
             },
+            "program": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
             "push_address": {
               "type": "string",
               "minLength": 1,
@@ -85,6 +90,11 @@
               "maxLength": 255
             },
             "peer_ip": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "program": {
               "type": "string",
               "minLength": 1,
               "maxLength": 255
