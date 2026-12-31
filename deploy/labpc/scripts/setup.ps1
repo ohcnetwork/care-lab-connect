@@ -230,6 +230,8 @@ localhost {
         $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable
         Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -User $env:USERNAME | Out-Null
     }
+    # Without Highest the task cannot read the settings file, which only administrators can open.
+    Set-ScheduledTask -TaskName $task -Principal (New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest) | Out-Null
     Write-Host "Backups go to $Backups (kept 14 days). Copy them off this PC regularly."
 
     Step 'Support command'
